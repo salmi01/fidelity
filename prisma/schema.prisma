@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MerchantRole {
+  OWNER
+  STAFF
+}
+
+enum MerchantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProgramStatus {
+  DRAFT
+  ACTIVE
+}
+
+model PilotAccess {
+  clerkUserId String   @id @map("clerk_user_id")
+  enabled     Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("pilot_access")
+}
+
+model Merchant {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  slug        String         @unique
+  timezone    String
+  status      MerchantStatus @default(ACTIVE)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  memberships Membership[]
+  program     Program?
+
+  @@map("merchants")
+}
+
+model Membership {
+  merchantId  String       @map("merchant_id") @db.Uuid
+  clerkUserId String       @map("clerk_user_id")
+  role        MerchantRole
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  merchant    Merchant     @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([merchantId, clerkUserId])
+  @@index([clerkUserId, active])
+  @@map("memberships")
+}
+
+// Uniquement la ligne brouillon créée à l'ouverture du commerce.
+model Program {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId  String        @unique @map("merchant_id") @db.Uuid
+  merchant    Merchant      @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  title       String?
+  color       String?
+  rewardLabel String?       @map("reward_label")
+  threshold   Int?
+  status      ProgramStatus @default(DRAFT)
+  activatedAt DateTime?     @map("activated_at") @db.Timestamptz(6)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([merchantId, id])
+  @@map("programs")
+}

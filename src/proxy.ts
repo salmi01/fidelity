@@ -1,0 +1,16 @@
+import { clerkMiddleware } from "@clerk/nextjs/server";
+import { runtimeSettings } from "./server/env";
+
+export default clerkMiddleware(() => {}, () => {
+  const settings = runtimeSettings();
+  return {
+    authorizedParties: [settings.APP_ORIGIN],
+    jwtKey: settings.CLERK_JWT_KEY?.replaceAll("\\n", "\n") || undefined,
+    signInUrl: "/sign-in",
+    signUpUrl: "/sign-up",
+  };
+});
+
+export const config = {
+  matcher: ["/app/:path*", "/api/:path*", "/sign-in", "/sign-up"],
+};
