@@ -44,6 +44,10 @@ model Merchant {
 }
 
 model Membership {
+  id          String       @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  revokedAt   DateTime?    @map("revoked_at") @db.Timestamptz(6)
+  invitations Invitation[]
+  operations Operation[]
   merchantId  String       @map("merchant_id") @db.Uuid
   clerkUserId String       @map("clerk_user_id")
   role        MerchantRole
@@ -52,11 +56,27 @@ model Membership {
   merchant    Merchant     @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([merchantId, clerkUserId])
+  @@index([merchantId, active, id])
   @@index([clerkUserId, active])
   @@map("memberships")
 }
 
-// Uniquement la ligne brouillon créée à l'ouverture du commerce.
+model Invitation {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId  String     @map("merchant_id") @db.Uuid
+  tokenHash   String     @unique @map("token_hash")
+  createdBy   String     @map("created_by")
+  creator     Membership @relation(fields: [merchantId, createdBy], references: [merchantId, clerkUserId], onDelete: Restrict, onUpdate: Restrict)
+  expiresAt   DateTime   @default(dbgenerated("(clock_timestamp() + '24:00:00'::interval)")) @map("expires_at") @db.Timestamptz(6)
+  consumedAt  DateTime?  @map("consumed_at") @db.Timestamptz(6)
+  revokedAt   DateTime?  @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime   @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  @@index([merchantId, id])
+  @@index([expiresAt])
+  @@map("invitations")
+}
+
 model Program {
   id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   merchantId  String        @unique @map("merchant_id") @db.Uuid
@@ -68,7 +88,96 @@ model Program {
   status      ProgramStatus @default(DRAFT)
   activatedAt DateTime?     @map("activated_at") @db.Timestamptz(6)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  cards       Card[]
 
   @@unique([merchantId, id])
   @@map("programs")
+}
+
+enum CardStatus {
+  ACTIVE
+  BLOCKED
+}
+
+model Card {
+  operations Operation[]
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId   String        @map("merchant_id") @db.Uuid
+  programId    String        @map("program_id") @db.Uuid
+  program      Program       @relation(fields: [merchantId, programId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  status       CardStatus    @default(ACTIVE)
+  balance      Int           @default(0)
+  version      Int           @default(0)
+  qrVersion    Int           @default(1) @map("qr_version")
+  recoveryHash String        @unique @map("recovery_hash")
+  lookupCode   String        @unique @map("lookup_code")
+  blockedBy    String?       @map("blocked_by")
+  blockedAt    DateTime?     @map("blocked_at") @db.Timestamptz(6)
+  blockReason  String?       @map("block_reason")
+  lastEarnAt   DateTime?     @map("last_earn_at") @db.Timestamptz(6)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  sessions     CardSession[]
+
+  @@unique([merchantId, id])
+  @@index([merchantId, createdAt])
+  @@map("cards")
+}
+
+enum OperationKind {
+  EARN
+  REDEEM
+  REVERSE
+}
+
+model Operation {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId   String        @map("merchant_id") @db.Uuid
+  cardId       String        @map("card_id") @db.Uuid
+  actorClerkId String        @map("actor_clerk_id")
+  key          String        @db.Uuid
+  requestHash  String        @map("request_hash")
+  kind         OperationKind
+  delta        Int
+  balanceAfter Int           @map("balance_after")
+  versionAfter Int           @map("version_after")
+  reversesId   String?       @unique @map("reverses_id") @db.Uuid
+  reason       String?
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  card         Card          @relation(fields: [merchantId, cardId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  actor        Membership    @relation(fields: [merchantId, actorClerkId], references: [merchantId, clerkUserId], onDelete: Restrict, onUpdate: Restrict)
+  original     Operation?    @relation("Corrections", fields: [merchantId, cardId, reversesId], references: [merchantId, cardId, id], onDelete: Restrict, onUpdate: Restrict)
+  corrections  Operation[]   @relation("Corrections")
+
+  @@unique([merchantId, cardId, id])
+  @@unique([merchantId, key])
+  @@unique([cardId, versionAfter])
+  @@index([merchantId, createdAt(sort: Desc)])
+  @@index([cardId, createdAt(sort: Desc)])
+  @@map("operations")
+}
+
+model CardSession {
+  sessionHash String    @id @map("session_hash")
+  merchantId  String    @map("merchant_id") @db.Uuid
+  cardId      String    @map("card_id") @db.Uuid
+  card        Card      @relation(fields: [merchantId, cardId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@index([merchantId, cardId])
+  @@map("card_sessions")
+}
+
+model RateLimit {
+  bucketHash  String   @map("bucket_hash")
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  count       Int
+  expiration  DateTime @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([bucketHash, windowStart])
+  @@index([expiration])
+  @@map("rate_limits")
 }

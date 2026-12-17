@@ -17,7 +17,7 @@ function check(result: { error: unknown }) {
   if (result.error) throw result.error;
 }
 
-export function AccountForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+export function AccountForm({ mode, invite = false }: { mode: "sign-in" | "sign-up"; invite?: boolean }) {
   const signup = mode === "sign-up";
   const { isLoaded } = useAuth();
   const { signIn } = useSignIn();
@@ -78,7 +78,7 @@ export function AccountForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       check(await flow.finalize({
         navigate: ({ session, decorateUrl }) => {
           if (session?.currentTask) return setError(ary.unavailable);
-          window.location.assign(decorateUrl("/app"));
+          window.location.assign(decorateUrl(invite ? "/invite" : "/app"));
         },
       }));
     });
@@ -124,7 +124,7 @@ export function AccountForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         })}>{ary.change}</button>}
       </form>
       <p className="center">{signup ? ary.hasAccount : ary.noAccount}{" "}
-        <Link href={signup ? "/sign-in" : "/sign-up"}>{signup ? ary.signIn : ary.signUp}</Link>
+        <Link href={(signup ? "/sign-in" : "/sign-up") + (invite ? "?invite=1" : "")}>{signup ? ary.signIn : ary.signUp}</Link>
       </p>
     </main>
   </>;

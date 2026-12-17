@@ -2,6 +2,12 @@ import { afterAll, expect, it } from "vitest";
 import { demo, localDatabase } from "../../prisma/demo";
 import { createMerchant, listMerchants, readMerchant } from "../../src/modules/merchants/service";
 import { openDatabase } from "../../src/server/database";
+import { changeProgram, readProgram } from "../../src/modules/programs/service";
+import { issueCard, offer, recoverCard, webCard } from "../../src/modules/cards/service";
+import { digest } from "../../src/modules/cards/crypto";
+import { operate, scan } from "../../src/modules/loyalty/service";
+import { blockCard, createInvitation, readTeam, revoke, useInvitation } from "../../src/modules/merchants/team";
+import { report, activity } from "../../src/modules/merchants/report";
 
 const admin = openDatabase(localDatabase(process.env.SEED_DATABASE_URL, true));
 const db = openDatabase(localDatabase(process.env.DATABASE_URL, true));
@@ -89,3 +95,182 @@ it("annule aussi le commerce et le rôle si le brouillon échoue", async () => {
     await admin.$executeRaw`ALTER TABLE programs DROP CONSTRAINT fail_draft`;
   }
 });
+
+it("isole les programmes, fige les règles et protège les accès anonymes", async () => {
+  const fields = { title: "كارط", threshold: 10, color: "#7840dd", rewardLabel: "قهوة" };
+  const first = await createMerchant(db, a.owner, input);
+  const second = await createMerchant(db, b.owner, input);
+  const edit = { kind: "edit", fields } as const;
+  await expect(changeProgram(db, a.staff, a.id, edit)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(readProgram(db, b.owner, first.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(issueCard(db, first.slug)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(await offer(db, first.slug)).toBeUndefined();
+  await changeProgram(db, a.owner, first.id, edit);
+  await expect(changeProgram(db, a.owner, first.id, { kind: "activate", fields: { ...fields, threshold: 4 } }))
+    .rejects.toMatchObject({ code: "PROGRAM_CHANGED" });
+  const activations = await Promise.allSettled([1, 2].map(() =>
+    changeProgram(db, a.owner, first.id, { kind: "activate", fields })));
+  expect(activations.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  await expect(changeProgram(db, a.owner, first.id, edit)).rejects.toMatchObject({ code: "PROGRAM_LOCKED" });
+  await expect(admin.program.update({ where: { merchantId: first.id }, data: { threshold: 9 } })).rejects.toThrow();
+  const active = await offer(db, first.slug);
+  expect(active).toMatchObject(fields);
+  expect(await admin.card.count()).toBe(0);
+  const issued = await issueCard(db, first.slug);
+  const key = "a".repeat(64);
+  const read = (session: string) => webCard(db, issued.cardId, session, key);
+  const card = await read(issued.session);
+  expect(card).toMatchObject({ balance: 0, remaining: 10, rewardsAvailable: 0 });
+  expect(card.qr).not.toContain(issued.recovery);
+  await expect(db.card.findMany()).rejects.toThrow();
+  const found = await admin.card.findUniqueOrThrow({ where: { id: issued.cardId } });
+  expect(found.recoveryHash).toBe(digest(issued.recovery));
+  await expect(admin.card.update({ where: { id: issued.cardId }, data: { merchantId: second.id } })).rejects.toThrow();
+  await expect(admin.cardSession.create({ data: { merchantId: second.id, cardId: issued.cardId,
+    sessionHash: "c".repeat(64), expiresAt: new Date() } })).rejects.toThrow();
+  await expect(read(issued.recovery)).rejects.toMatchObject({ code: "SESSION_INVALID" });
+  await expect(recoverCard(db, issued.session)).rejects.toMatchObject({ code: "RECOVERY_INVALID" });
+  const other = await recoverCard(db, issued.recovery);
+  expect(other.session).not.toBe(issued.session);
+  expect(await read(other.session)).toEqual(card);
+  await admin.cardSession.update({ where: { sessionHash: digest(other.session) }, data: { revokedAt: new Date() } });
+  await expect(read(other.session)).rejects.toMatchObject({ code: "SESSION_INVALID" });
+  await admin.cardSession.update({ where: { sessionHash: digest(issued.session) }, data: { expiresAt: new Date(0) } });
+  await expect(read(issued.session)).rejects.toMatchObject({ code: "SESSION_INVALID" });
+  await admin.card.update({ where: { id: issued.cardId }, data: { status: "BLOCKED" } });
+  await expect(recoverCard(db, issued.recovery)).rejects.toMatchObject({ code: "RECOVERY_INVALID" });
+}, 20000);
+
+it("sérialise les passages, cadeaux et corrections sans franchir les limites du commerce", async () => {
+  const shop = await createMerchant(db, a.owner, input);
+  const fields = { title: "كارط", threshold: 10, color: "#7840dd", rewardLabel: "قهوة" };
+  await changeProgram(db, a.owner, shop.id, { kind: "edit", fields });
+  await changeProgram(db, a.owner, shop.id, { kind: "activate", fields });
+  await admin.membership.createMany({ data: [a.staff, "user_staffTwo"].map(clerkUserId =>
+    ({ merchantId: shop.id, clerkUserId, role: "STAFF" as const })) });
+  const issued = await issueCard(db, shop.slug);
+  const cardId = issued.cardId;
+  const secret = "a".repeat(64);
+  const { lookupCode, qr } = await webCard(db, cardId, issued.session, secret);
+  const read = () => scan(db, a.staff, shop.id, { lookupCode }, []);
+  expect(await scan(db, a.staff, shop.id, { qr }, [secret])).toMatchObject({ cardId, balance: 0 });
+  await expect(scan(db, a.staff, shop.id, { qr: qr + "x" }, [secret])).rejects.toThrow("NOT_FOUND");
+  await expect(scan(db, b.owner, shop.id, { lookupCode }, [])).rejects.toThrow("NOT_FOUND");
+  const earn = (expectedVersion: number, key = crypto.randomUUID(), target = cardId) =>
+    operate(db, a.staff, shop.id, key, { kind: "EARN", cardId: target, expectedVersion, confirmRecent: true });
+  const key = crypto.randomUUID();
+  await admin.$executeRaw`ALTER TABLE cards ADD CONSTRAINT fail_projection CHECK (version=0) NOT VALID`;
+  try {
+    await expect(earn(0, key)).rejects.toThrow();
+    expect(await admin.operation.count({ where: { cardId } })).toBe(0);
+    expect(await read()).toMatchObject({ balance: 0, version: 0 });
+  } finally {
+    await admin.$executeRaw`ALTER TABLE cards DROP CONSTRAINT fail_projection`;
+  }
+  const [one, twin] = await Promise.all([earn(0, key), earn(0, key)]);
+  expect(one.operationId).toBe(twin.operationId);
+  expect(one.current.history).toEqual([]);
+  await expect(operate(db, a.staff, shop.id, key, { kind: "REDEEM", cardId, expectedVersion: 0 }))
+    .rejects.toThrow("KEY_REUSED");
+  await expect(operate(db, a.owner, shop.id, crypto.randomUUID(), { kind: "EARN", cardId, expectedVersion: 1 }))
+    .rejects.toThrow("RECENT_EARN");
+  for (let i = 1; i < 10; i++) await earn(i);
+  expect(await earn(0, key)).toMatchObject({ balanceAfter: 1, current: { balance: 10 } });
+  const gifts = await Promise.allSettled([a.staff, "user_staffTwo"].map(actor =>
+    operate(db, actor, shop.id, crypto.randomUUID(), { kind: "REDEEM", cardId, expectedVersion: 10 })));
+  const gift = gifts.find(r => r.status === "fulfilled");
+  if (!gift) throw new Error("Remise refusée");
+  expect(gifts.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "STALE_CARD" } });
+  expect(await read()).toMatchObject({ version: 11, balance: 0 });
+  const reverse = (actor: string, expectedVersion: number, operationId = gift.value.operationId) =>
+    operate(db, actor, shop.id, crypto.randomUUID(), { kind: "REVERSE", operationId, expectedVersion, reason: "خطأ" });
+  await expect(reverse(a.staff, 11)).rejects.toThrow("FORBIDDEN");
+  await expect(reverse(a.owner, 11, one.operationId)).rejects.toThrow("LOW_BALANCE");
+  expect(await reverse(a.owner, 11)).toMatchObject({ balanceAfter: 10 });
+  await expect(reverse(a.owner, 12)).rejects.toThrow("INVALID_REVERSAL");
+  await expect(operate(db, b.owner, b.id, crypto.randomUUID(),
+    { kind: "EARN", cardId, expectedVersion: 12, confirmRecent: true })).rejects.toThrow("NOT_FOUND");
+  await expect(db.operation.deleteMany()).rejects.toThrow();
+  await expect(db.card.updateMany({ data: { balance: 4 } })).rejects.toThrow();
+  const other = await issueCard(db, shop.slug);
+  const shared = crypto.randomUUID();
+  const race = await Promise.allSettled([earn(12, shared), earn(0, shared, other.cardId)]);
+  expect(race.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  expect(race.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "KEY_REUSED" } });
+  await admin.card.update({ where: { id: cardId }, data: { status: "BLOCKED" } });
+  await expect(read()).rejects.toThrow("NOT_FOUND");
+  await expect(earn(12)).rejects.toThrow("NOT_FOUND");
+}, 30000);
+
+it("consomme un lien une seule fois, révoque immédiatement et préserve les rôles", async () => {
+  const { id } = await createMerchant(db, a.owner, input);
+  const invite = () => createInvitation(db, a.owner, id);
+  const old = await invite();
+  const link = await invite();
+  const row = await admin.invitation.findUniqueOrThrow({ where: { id: link.id } });
+  expect(row.tokenHash).toBe(digest(link.token));
+  expect(Math.abs(row.expiresAt.getTime() - row.createdAt.getTime() - 86400000)).toBeLessThan(100);
+  await expect(useInvitation(db, a.owner, link.token, true)).rejects.toThrow("ALREADY_MEMBER");
+  expect(await useInvitation(db, b.owner, link.token, false)).toMatchObject({ merchantId: id });
+  const race = await Promise.allSettled([a.staff,b.owner].map(user => useInvitation(db, user, link.token, true)));
+  expect(race.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  expect(race.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "INVITE_INVALID" } });
+  const team = await readTeam(db, a.owner, id);
+  expect(team.staff).toHaveLength(1);
+  const staff = team.staff[0]!;
+  expect((await readMerchant(db, staff.clerkUserId, id)).role).toBe("STAFF");
+  await expect(createInvitation(db, staff.clerkUserId, id)).rejects.toThrow("FORBIDDEN");
+  await expect(report(db, staff.clerkUserId, id)).rejects.toThrow("FORBIDDEN");
+  await expect(revoke(db, b.owner, b.id, staff.id, "staff")).rejects.toThrow("NOT_FOUND");
+  await revoke(db, a.owner, id, staff.id, "staff");
+  await expect(readMerchant(db, staff.clerkUserId, id)).rejects.toThrow("NOT_FOUND");
+  await expect(useInvitation(db, staff.clerkUserId, old.token, true)).rejects.toThrow("INVITE_INVALID");
+  await revoke(db, a.owner, id, old.id, "invitations");
+  await expect(useInvitation(db, "user_other", old.token, true)).rejects.toThrow("INVITE_INVALID");
+  const expired = await invite();
+  await admin.invitation.update({ where: { id: expired.id }, data: { expiresAt: new Date(0) } });
+  await expect(useInvitation(db, "user_other", expired.token, true)).rejects.toThrow("INVITE_INVALID");
+  await useInvitation(db, staff.clerkUserId, (await invite()).token, true);
+  expect((await readTeam(db, a.owner, id)).staff[0]?.id).toBe(staff.id);
+  expect((await readMerchant(db, a.owner, id)).role).toBe("OWNER");
+}, 20000);
+
+it("compte deux journées locales, exclut les corrections et bloque toutes les sessions", async () => {
+  const fields = { title: "كارط", threshold: 2, color: "#7840dd", rewardLabel: "قهوة" };
+  for (const timezone of ["Africa/Casablanca", "America/New_York"]) {
+    const shop = await createMerchant(db, a.owner, { ...input, timezone });
+    await changeProgram(db, a.owner, shop.id, { kind: "edit", fields });
+    await changeProgram(db, a.owner, shop.id, { kind: "activate", fields });
+    const issued = await issueCard(db, shop.slug);
+    const { cardId } = issued;
+    const second = await recoverCard(db, issued.recovery);
+    const key = "b".repeat(64);
+    const { qr } = await webCard(db, cardId, issued.session, key);
+    const at = new Date("2025-03-09T04:30:00Z");
+    await admin.card.update({ where: { id: cardId }, data: { createdAt: at } });
+    for (const expectedVersion of [0,1]) {
+      await operate(db, a.owner, shop.id, crypto.randomUUID(),
+        { kind: "EARN", cardId, expectedVersion, confirmRecent: true });
+    }
+    const gift = await operate(db, a.owner, shop.id, crypto.randomUUID(),
+      { kind: "REDEEM", cardId, expectedVersion: 2 });
+    await admin.operation.updateMany({ where: { cardId }, data: { createdAt: at } });
+    const day = timezone === "Africa/Casablanca" ? "2025-03-09" : "2025-03-08";
+    const daily = () => report(db, a.owner, shop.id, { day });
+    expect(await daily()).toMatchObject({ cards: 1, visits: 2, rewards: 1 });
+    expect(await report(db, a.owner, shop.id, { day: day.endsWith("08") ? "2025-03-09" : "2025-03-08" }))
+      .toMatchObject({ cards: 0, visits: 0, rewards: 0 });
+    await operate(db, a.owner, shop.id, crypto.randomUUID(),
+      { kind: "REVERSE", operationId: gift.operationId, reason: "خطأ", expectedVersion: 3 });
+    expect(await daily()).toMatchObject({ cards: 1, visits: 2, rewards: 0 });
+    expect((await activity(db, a.owner, shop.id, { day })).items.find(i => i.id === gift.operationId)?.corrected).toBe(true);
+    await expect(blockCard(db,b.owner,b.id,cardId,"خطأ")).rejects.toThrow("NOT_FOUND");
+    await blockCard(db, a.owner, shop.id, cardId, "ضاعت");
+    for (const session of [issued.session,second.session]) {
+      await expect(webCard(db, cardId, session, key)).rejects.toThrow("SESSION_INVALID");
+    }
+    expect(await admin.cardSession.count({ where: { cardId, revokedAt: null } })).toBe(0);
+    await expect(scan(db, a.owner, shop.id, { qr }, [key])).rejects.toThrow("NOT_FOUND");
+    await expect(recoverCard(db, issued.recovery)).rejects.toThrow("RECOVERY_INVALID");
+  }
+}, 30000);

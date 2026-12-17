@@ -75,6 +75,7 @@ try {
   cli("tsx/dist/cli.mjs", ["scripts/pilot.ts", "enable", "user_testPilot"], testDb);
   cli("tsx/dist/cli.mjs", ["scripts/pilot.ts", "disable", "user_disabled"], testDb);
   cli("vitest/vitest.mjs", ["run", "tests/integration"], testDb);
+  cli("tsx/dist/cli.mjs", ["scripts/check-balances.ts"], { DIRECT_URL: direct });
 
   if (!process.argv.includes("--db-only")) {
     const live = process.argv.includes("--clerk");
@@ -88,6 +89,7 @@ try {
     const env = {
       APP_ORIGIN: "http://localhost:" + await freePort(),
       DATABASE_URL: actor, GOOGLE_WALLET_ENABLED: "false",
+      CARD_QR_SIGNING_KEY: randomBytes(32).toString("hex"), RATE_LIMIT_KEY: randomBytes(32).toString("hex"),
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: live ? pk! : "pk_test_" + Buffer.from("dima-test.clerk.accounts.dev$").toString("base64url"),
       CLERK_SECRET_KEY: live ? sk! : "sk_test_" + password(),
       CLERK_JWT_KEY: live ? "" : publicKey.export({ type: "spki", format: "pem" }).toString(),

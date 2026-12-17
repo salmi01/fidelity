@@ -42,7 +42,8 @@ test("inscription, déconnexion et reconnexion Clerk de développement", async (
   }
   await page.getByLabel(ary.merchantName).fill("محل ديما");
   await page.getByRole("button", { name: ary.create }).click();
-  await expect(page.getByRole("heading")).toHaveText("محل ديما", { timeout: 15000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("محل ديما", { timeout: 15000 });
+  await expect(page.getByLabel(ary.program.reward)).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").at(-1);
   for (const [resource, status] of [[id, 200], [demo[0].id, 404]] as const) {
     const response = await page.request.get("/api/merchants/" + resource);

@@ -15,3 +15,4 @@ coverage/
 .qa/
 .pnpm-store/
 .netlify/
+.neon

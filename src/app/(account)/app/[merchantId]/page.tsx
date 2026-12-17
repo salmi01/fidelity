@@ -7,6 +7,12 @@ import { merchantId } from "@/modules/merchants/input";
 import { readMerchant } from "@/modules/merchants/service";
 import { pageActor } from "@/server/auth";
 import { db } from "@/server/db";
+import { runtimeSettings } from "@/server/env";
+import { readProgram } from "@/modules/programs/service";
+import { ProgramEditor } from "@/components/program-editor";
+import { Dashboard } from "@/components/dashboard";
+import { activity, report } from "@/modules/merchants/report";
+import "./management.css";
 
 export default async function Merchant({ params }: PageProps<"/app/[merchantId]">) {
   const actor = await pageActor();
@@ -16,13 +22,21 @@ export default async function Merchant({ params }: PageProps<"/app/[merchantId]"
     if (error instanceof AccessError && error.code === "NOT_FOUND") notFound();
     throw error;
   });
-  return <main className="panel">
+  const program = await readProgram(db(), actor, id.data);
+  const summary = merchant.role === "OWNER" ? await report(db(), actor, merchant.id) : null;
+  const log = summary && await activity(db(), actor, merchant.id, { day: summary.day });
+  return <main className="workspace frame">
     <Link className="back" href="/app"><ArrowRight size={20} aria-hidden />{ary.merchants}</Link>
-    <h1><bdi dir="auto">{merchant.name}</bdi></h1>
-    <dl>
-      <div><dt>{ary.role}</dt><dd>{ary.roles[merchant.role]}</dd></div>
-      <div><dt>{ary.slug}</dt><dd><bdi dir="ltr">{merchant.slug}</bdi></dd></div>
-      <div><dt>{ary.timezone}</dt><dd><bdi dir="ltr">{merchant.timezone}</bdi></dd></div>
-    </dl>
+    <ProgramEditor merchant={merchant} program={program} origin={runtimeSettings().APP_ORIGIN}>
+      {summary && log && <Dashboard key={merchant.id} shop={merchant.id} initial={summary} log={log} />}
+    </ProgramEditor>
+    <details className="sheet details">
+      <summary>{ary.program.details}</summary>
+      <dl>
+        <div><dt>{ary.role}</dt><dd>{ary.roles[merchant.role]}</dd></div>
+        <div><dt>{ary.slug}</dt><dd><bdi dir="ltr">{merchant.slug}</bdi></dd></div>
+        <div><dt>{ary.timezone}</dt><dd><bdi dir="ltr">{merchant.timezone}</bdi></dd></div>
+      </dl>
+    </details>
   </main>;
 }

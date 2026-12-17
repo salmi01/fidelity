@@ -4,7 +4,7 @@ import type { Database } from "../../server/database";
 import { AccessError } from "./errors";
 import type { CreateMerchantInput } from "./input";
 
-function asActor<T>(db: Database, actor: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
+export function asActor<T>(db: Database, actor: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
   return db.$transaction(async (tx) => {
     // true limite l'identité à cette transaction, même avec un pool de connexions.
     await tx.$queryRaw`SELECT set_config('dima.actor', ${actor}, true)`;

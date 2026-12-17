@@ -6,6 +6,8 @@ import { merchantId } from "@/modules/merchants/input";
 import { listMerchants } from "@/modules/merchants/service";
 import { pageActor } from "@/server/auth";
 import { db } from "@/server/db";
+import { runtimeSettings } from "@/server/env";
+import { AccountId } from "@/components/account-id";
 
 export default async function Merchants({ searchParams }: PageProps<"/app">) {
   const actor = await pageActor();
@@ -22,5 +24,6 @@ export default async function Merchants({ searchParams }: PageProps<"/app">) {
     {next && <Link href={`/app?after=${next}`}>{ary.more}</Link>}
     {cursor.success && <Link href="/app">{ary.back}</Link>}
     {canCreate ? <MerchantForm /> : !merchants.length && <p>{ary.pilotInfo}</p>}
+    {new URL(runtimeSettings().DATABASE_URL).hostname === "127.0.0.1" && <AccountId id={actor} />}
   </main>;
 }

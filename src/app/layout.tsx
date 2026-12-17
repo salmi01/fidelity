@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/noto-sans-arabic";
 import "./globals.css";
+import "./loyalty.css";
 import { ary } from "@/i18n/ary";
 
 export const metadata: Metadata = {

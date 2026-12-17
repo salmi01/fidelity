@@ -1,4 +1,7 @@
 import { sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { PNG } from "pngjs";
+import jsQR from "jsqr";
 import { expect, test, type Page } from "@playwright/test";
 import { demo } from "../../prisma/demo";
 import { ary } from "../../src/i18n/ary";
@@ -98,6 +101,7 @@ for (const width of [320, 390]) {
     await page.setExtraHTTPHeaders(session(a.owner));
     await page.goto("/app");
     await expect(page.getByText(a.name)).toBeVisible();
+    await expect(page.getByLabel(ary.accountId)).toHaveValue(a.owner);
     await expect(page.getByText(b.name)).toHaveCount(0);
     await mobile(page);
     await page.getByRole("button", { name: ary.create }).click();
@@ -117,4 +121,333 @@ test("accueil grand écran", async ({ page }) => {
   await page.goto("/");
   await mobile(page);
   await page.screenshot({ path: ".qa/home-desktop.png", fullPage: true });
+});
+
+function decode(png: Buffer) {
+  const { data, width, height } = PNG.sync.read(png);
+  const result = jsQR(new Uint8ClampedArray(data), width, height);
+  if (!result) throw new Error("QR illisible");
+  return result.data;
+}
+
+const fields = { title: "كارط النخيل", rewardLabel: "قهوة فابور", threshold: 10, color: "#006555" };
+const program = (id: string) => "/api/merchants/" + id + "/program";
+
+test("programme en brouillon et contrôle des rôles", async ({ request }) => {
+  const headers = { ...session(a.staff), Origin: origin };
+  expect((await request.get(program(a.id), { headers })).status()).toBe(200);
+  expect((await request.patch(program(a.id), { data: fields, headers })).status()).toBe(403);
+  expect((await request.post(program(a.id) + "/activate", { data: fields, headers })).status()).toBe(403);
+  expect((await request.patch(program(b.id), { data: fields, headers })).status()).toBe(404);
+  expect((await request.post("/api/join/" + a.slug, { data: {}, headers: { Origin: origin } })).status()).toBe(404);
+  expect((await request.patch(program(a.id), { data: { threshold: 200 },
+    headers: { ...session(a.owner), Origin: origin } })).status()).toBe(422);
+});
+
+test("configuration, affiche, deux commerces, récupération et session limitée", async ({ page, browser, request }) => {
+  test.setTimeout(100000);
+  await page.route("https://**", (route) => route.abort());
+  await page.setExtraHTTPHeaders(session(a.owner));
+  await page.goto("/app/" + a.id);
+  await expect(page.locator("#title")).toBeVisible();
+  await page.screenshot({ path: ".qa/editor.png", fullPage: true });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await mobile(page);
+  await page.locator("#title").fill(fields.title);
+  await page.locator("#reward").fill(fields.rewardLabel);
+  await page.getByRole("button", { name: ary.program.colors[1], exact: true }).click();
+  await page.locator("#threshold").fill("1");
+  await page.getByRole("button", { name: ary.program.review }).click();
+  await expect(page.locator("form [role=alert]")).toHaveText(ary.program.invalid);
+  await page.locator("#threshold").fill("10");
+  await expect(page.locator(".stage h2 bdi")).toHaveText(fields.title);
+  await page.getByRole("button", { name: ary.program.draftSave }).click();
+  await expect(page.getByText(ary.program.saved)).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#reward")).toHaveValue(fields.rewardLabel);
+  await page.getByRole("button", { name: ary.program.review }).click();
+  await expect(page.getByText(ary.program.fixed)).toBeVisible();
+  await page.getByRole("button", { name: ary.program.activate }).click();
+  await expect(page.locator("#reward")).toBeDisabled();
+  await expect(page.locator("#threshold")).toBeDisabled();
+  await mobile(page);
+  const url = origin + "/join/" + a.slug;
+  expect(decode(await page.locator(".poster canvas").screenshot())).toBe(url);
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: ary.poster.download }).click();
+  expect(decode(readFileSync(await (await file).path()))).toBe(url);
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".poster")).toBeVisible();
+  await expect(page.locator(".settings")).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await page.setViewportSize({ width: 1350, height: 940 });
+  await page.screenshot({ path: ".qa/active.png", fullPage: true });
+
+  const owner = { ...session(a.owner), Origin: origin };
+  expect((await request.patch(program(a.id), { headers: owner, data: { threshold: 5 } })).status()).toBe(409);
+  expect((await request.patch(program(a.id), { headers: owner, data: { title: "قهوة النخيل" } })).status()).toBe(200);
+  const body = { headers: { ...session(b.owner), Origin: origin },
+    data: { ...fields, title: "كارط الياسمين", threshold: 8, rewardLabel: "كرواصة", color: "#AB315E" } };
+  expect((await request.patch(program(b.id), body)).status()).toBe(200);
+  expect((await request.post(program(b.id) + "/activate", body)).status()).toBe(200);
+  const client = await browser.newContext({ locale: "fr-FR", viewport: { width: 390, height: 844 } });
+  const first = await client.newPage();
+  const calls: string[] = [];
+  first.on("request", (req) => calls.push(req.url()));
+  await first.goto(url);
+  await mobile(first);
+  expect(calls.some((u) => u.includes("/api/join/"))).toBe(false);
+  await first.screenshot({ path: ".qa/join.png", fullPage: true });
+  await first.getByRole("button", { name: ary.card.join }).click();
+  await expect(first.locator(".personal")).toBeVisible();
+  await mobile(first);
+  const privatePath = new URL(first.url()).pathname;
+  expect(new URL(first.url()).hash).toBe("");
+  await first.screenshot({ path: ".qa/pass.png", fullPage: true });
+  const qr = decode(await first.locator(".personal svg").first().screenshot());
+  expect(qr.startsWith("dima.1.")).toBe(true);
+  await expect(first.locator(".pass-numbers bdi")).toHaveText("0/10");
+  await first.getByText(ary.card.keep).click();
+  const link = await first.getByLabel(ary.card.link, { exact: true }).inputValue();
+  const secret = link.split("#recover=")[1]!;
+  expect(secret.length).toBe(43);
+  expect(qr.includes(secret) || calls.some((u) => u.includes(secret))).toBe(false);
+  expect(await first.evaluate(() => JSON.stringify(localStorage).includes("recover"))).toBe(false);
+  const [cookie] = await client.cookies(origin + "/api" + privatePath.replace("/card/", "/cards/"));
+  const api = privatePath.replace("/card/", "/api/cards/");
+  expect(cookie && cookie.httpOnly && cookie.secure && cookie.sameSite === "Lax" && cookie.path === api).toBe(true);
+  expect(await client.cookies(origin + "/api/merchants")).toHaveLength(0);
+  expect((await request.get(api)).status()).toBe(401);
+  const raw = await request.get(privatePath);
+  expect((await raw.text()).includes(qr)).toBe(false);
+  expect((await client.request.get(api)).headers()["cache-control"]).toContain("no-store");
+  await first.getByRole("button", { name: ary.card.present }).click();
+  await expect(first.getByRole("dialog")).toBeVisible();
+  await first.keyboard.press("Escape");
+  await first.setViewportSize({ width: 320, height: 840 });
+  await first.goto(origin + "/join/" + b.slug);
+  await first.getByRole("button", { name: ary.card.join }).click();
+  await expect(first.locator(".personal")).toBeVisible();
+  await expect(first.locator(".pass-numbers bdi")).toHaveText("0/8");
+  await mobile(first);
+  const secondPath = new URL(first.url()).pathname;
+  expect(secondPath).not.toBe(privatePath);
+  await first.goto(url);
+  await first.getByRole("button", { name: ary.card.join }).click();
+  await expect(first.locator(".personal")).toBeVisible();
+  expect(new URL(first.url()).pathname).toBe(privatePath);
+  expect(calls.filter((u) => u.includes("/api/join/")).length).toBe(2);
+  const other = await browser.newContext({ locale: "fr-FR", viewport: { width: 320, height: 820 } });
+  const restored = await other.newPage();
+  await restored.goto(link);
+  await expect(restored.locator(".personal")).toBeVisible();
+  await mobile(restored);
+  expect(new URL(restored.url()).hash).toBe("");
+  expect(decode(await restored.locator(".personal svg").first().screenshot()) === qr).toBe(true);
+  expect((await other.request.get(secondPath.replace("/card/", "/api/cards/"))).status()).toBe(401);
+  await restored.getByRole("button", { name: ary.card.refresh }).click();
+  await expect(restored.getByText(ary.card.refreshed)).toBeVisible();
+  await other.close();
+  await client.close();
+});
+
+test("caisse RTL, QR image, secours, réponse perdue, dix visites, cadeau et correction", async ({ page, request, browser }) => {
+  test.setTimeout(100000);
+  const t = ary.scan;
+  const customer = await browser.newPage({ locale: "fr-FR" });
+  await customer.goto(origin + "/join/" + a.slug);
+  await customer.getByRole("button", { name: ary.card.join }).click();
+  const png = await customer.locator(".personal svg").first().screenshot();
+  const code = await customer.locator(".manual:visible").innerText();
+  const qr = decode(png);
+  const endpoint = "/api/merchants/" + a.id;
+  const staff = { ...session(a.staff), Origin: origin };
+  const scanned = await request.post(endpoint + "/scan", { data: { qr }, headers: staff });
+  expect(scanned.status()).toBe(200);
+  const { cardId } = await scanned.json();
+  expect((await request.post(endpoint + "/scan", { data: { qr }, headers: { ...session(b.owner), Origin: origin } })).status()).toBe(404);
+  expect((await request.post(endpoint + "/operations", { data: { kind: "EARN", expectedVersion: 0, cardId },
+    headers: staff })).status()).toBe(422);
+  await page.route("https://**", route => route.abort());
+  await page.addInitScript(() => Object.defineProperty(navigator, "mediaDevices", {
+    value: { getUserMedia: () => Promise.reject(new Error()) },
+  }));
+  await page.setExtraHTTPHeaders(session(a.owner));
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/app/" + a.id + "/scan");
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const balance = (value: number) => expect(page.locator(".checkout-balance strong bdi")).toHaveText(value + "/10");
+  await mobile(page);
+  await click(t.start);
+  await expect(page.getByText(t.unavailable)).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: png });
+  await balance(0);
+  await click(t.next);
+  await page.evaluate(async data => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + data;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    canvas.getContext("2d")!.drawImage(img, 0, 0);
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = canvas.captureStream(10);
+      const track = stream.getVideoTracks()[0]!;
+      const stop = track.stop.bind(track);
+      const frames = window.setInterval(() => canvas.getContext("2d")!.drawImage(img, 0, 0), 100);
+      track.stop = () => {
+        clearInterval(frames);
+        stop();
+        document.body.dataset.camera = track.readyState;
+      };
+      return stream;
+    };
+  }, png.toString("base64"));
+  await click(t.start);
+  await balance(0);
+  await expect(page.locator("body")).toHaveAttribute("data-camera", "ended");
+  await click(t.next);
+  await page.getByLabel(t.manual).fill(code);
+  await page.keyboard.press("Enter");
+  await balance(0);
+  await mobile(page);
+  const keys: string[] = [];
+  await page.route("**/operations", async route => {
+    keys.push(route.request().headers()["idempotency-key"]!);
+    if (keys.length === 1) {
+      const saved = await route.fetch();
+      expect(saved.status()).toBe(200);
+      await route.abort();
+    } else await route.continue();
+  });
+  await click(t.earn);
+  await expect(page.getByText(ary.card.offline)).toBeVisible();
+  await page.reload();
+  await click(ary.retry);
+  await balance(1);
+  expect(keys[0]).toBe(keys[1]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (let n = 2; n <= 10; n++) {
+    await click(t.earn);
+    await click(t.again);
+    await balance(n);
+  }
+  await mobile(page);
+  await page.screenshot({ path: ".qa/caisse.png", fullPage: true });
+  await click(t.redeem);
+  await click(ary.back);
+  await balance(10);
+  await click(t.redeem);
+  await click(t.yes);
+  await balance(0);
+  await customer.getByRole("button", { name: ary.card.refresh }).click();
+  await expect(customer.getByText(ary.card.refreshed)).toBeVisible();
+  await expect(customer.locator(".pass-numbers bdi")).toHaveText("0/10");
+  await page.getByText(t.history).click();
+  const stamp = page.locator(".entry small").first();
+  await expect(stamp).toHaveText(/^\d{2}\/\d{2}\/\d{4} · \d{2}:\d{2}:\d{2} · #11$/);
+  await expect(stamp).toHaveCSS("direction", "ltr");
+  await page.setViewportSize({ width: 320, height: 844 });
+  await mobile(page);
+  await page.locator(".entry").first().screenshot({ path: ".qa/history-date.png" });
+  await click(t.older);
+  await expect(page.locator(".entry")).toHaveCount(10);
+  await page.getByRole("button", { name: t.reverse, exact: true }).first().click();
+  await expect(page.locator(".check-confirm time")).toHaveCSS("direction", "ltr");
+  await page.getByLabel(t.reason).fill("خطأ فالكاشي");
+  await click(t.reverseConfirm);
+  await balance(10);
+  await customer.close();
+});
+
+test("équipe, invitation privée, révocation immédiate et blocage sur mobile", async ({ page, browser, request }) => {
+  test.setTimeout(90000);
+  const shop = "/app/" + a.id;
+  const api = "/api/merchants/" + a.id;
+  const t = ary.team;
+  const d = ary.dashboard;
+  const user = "user_newCashier";
+  const staff = { ...session(user), Origin: origin };
+  await page.setViewportSize({ width: 320, height: 840 });
+  await page.route("https://**", route => route.abort());
+  await page.setExtraHTTPHeaders(session(a.owner));
+  await page.goto(shop);
+  await expect(page.getByText(d.title)).toBeVisible();
+  await mobile(page);
+  await page.screenshot({ path: ".qa/dashboard.png", fullPage: true });
+  await page.getByRole("link", { name: t.title }).click();
+  await page.getByRole("button", { name: t.create }).click();
+  const url = await page.locator("#invitation").inputValue();
+  await expect(page.locator(".manage-row time").first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} · \d{2}:\d{2}$/);
+  expect(new URL(url).origin === origin).toBe(true);
+  expect(new URL(url).search).toBe("");
+  const secret = new URL(url).hash.slice("#token=".length);
+  expect(secret.length).toBe(43);
+  await mobile(page);
+  const guest = await browser.newPage({ locale: "fr-FR", viewport: { width: 390, height: 844 } });
+  await guest.route("https://**", route => route.abort());
+  let leaked = false;
+  guest.on("request", req => { if (req.url().includes(secret)) leaked = true; });
+  await guest.goto(url);
+  await expect(guest.getByText(t.login)).toBeVisible();
+  expect(new URL(guest.url()).hash).toBe("");
+  await guest.getByRole("link", { name: ary.signIn }).click();
+  await expect(guest.getByLabel(ary.email)).toBeVisible();
+  await guest.setExtraHTTPHeaders(session(user));
+  await guest.goto(origin + "/invite");
+  await expect(guest.getByText(a.name)).toBeVisible();
+  await mobile(guest);
+  await guest.getByRole("button", { name: t.accept }).click();
+  await expect(guest.getByRole("link", { name: ary.scan.title })).toBeVisible();
+  await expect(guest.getByText(d.title)).toHaveCount(0);
+  expect(leaked).toBe(false);
+  expect((await request.post("/api/invitations/accept", { headers: staff, data: { token: secret } })).status()).toBe(404);
+  for (const path of ["/summary", "/operations"]) {
+    expect((await request.get(api + path, { headers: staff })).status()).toBe(403);
+  }
+  expect((await request.post(api + "/invitations", { headers: staff, data: {} })).status()).toBe(403);
+  const client = await browser.newPage();
+  await client.goto(origin + "/join/" + a.slug);
+  await client.getByRole("button", { name: ary.card.join }).click();
+  const lookupCode = await client.locator(".manual:visible").innerText();
+  const scan = () => request.post(api + "/scan", { headers: staff, data: { lookupCode } });
+  const found = await scan();
+  expect(found.status()).toBe(200);
+  const { cardId } = await found.json();
+  const block = api + "/cards/" + cardId + "/block";
+  expect((await request.post(block, { headers: staff, data: { reason: "خطأ" } })).status()).toBe(403);
+  await page.reload();
+  await page.locator(".manage-row").filter({ hasText: user }).getByRole("button").click();
+  await page.getByRole("dialog").getByRole("button", { name: t.remove }).click();
+  await expect(page.getByText(t.done)).toBeVisible();
+  expect((await scan()).status()).toBe(404);
+  expect((await request.post(api + "/operations", { headers: { ...staff, "Idempotency-Key": crypto.randomUUID() },
+    data: { cardId, expectedVersion: 0, kind: "EARN" } })).status()).toBe(404);
+  await page.goto(shop);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: d.issued }).click();
+  await page.locator(".manage-row").filter({ hasText: lookupCode.slice(-4) }).getByRole("button").click();
+  await page.getByRole("button", { name: d.confirm }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(ary.errors.INVALID_INPUT);
+  await page.getByLabel(d.reason).fill("ضاعت");
+  await page.getByRole("button", { name: d.confirm }).click();
+  await expect(page.getByText(d.done)).toBeVisible();
+  await mobile(page);
+  expect((await client.request.get(origin + "/api/cards/" + cardId)).status()).toBe(401);
+  await client.close();
+  await guest.close();
+});
+
+test("rejette les origines étrangères et limite les récupérations invalides", async ({ request }) => {
+  const url = "/api/cards/recover";
+  const data = { token: "a".repeat(43) };
+  expect((await request.post(url, { data, headers: { Origin: "https://example.org" } })).status()).toBe(403);
+  let limited = false;
+  for (let i = 0; i < 22; i++) {
+    const res = await request.post(url, { data, headers: { Origin: origin, "X-Forwarded-For": "127.0.0." + i } });
+    if (res.status() === 429) { limited = true; break; }
+    expect(res.status()).toBe(404);
+  }
+  expect(limited).toBe(true);
 });

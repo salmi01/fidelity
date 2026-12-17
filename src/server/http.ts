@@ -14,10 +14,14 @@ export async function respond(action: () => Promise<unknown>, status = 200) {
   }
 }
 
-export async function mutationBody(request: Request): Promise<unknown> {
+export function requireOrigin(request: Request) {
   if (request.headers.get("origin") !== runtimeSettings().APP_ORIGIN) {
     throw new AccessError("INVALID_ORIGIN");
   }
+}
+
+export async function mutationBody(request: Request): Promise<unknown> {
+  requireOrigin(request);
   const invalid = new AccessError("INVALID_INPUT");
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json" ||
       !request.body) throw invalid;

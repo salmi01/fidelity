@@ -12,5 +12,5 @@ export default clerkMiddleware(() => {}, () => {
 });
 
 export const config = {
-  matcher: ["/app/:path*", "/api/:path*", "/sign-in", "/sign-up"],
+  matcher: ["/app/:path*", "/api/merchants/:path*", "/api/invitations/:path*", "/sign-in", "/sign-up"],
 };
