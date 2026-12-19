@@ -5,10 +5,11 @@ if (!baseURL || !/^http:\/\/localhost:\d+$/.test(baseURL) || !process.env.CLERK_
   throw new Error("Exécuter pnpm test:local pour isoler PostgreSQL et les sessions");
 }
 
+const wallet = process.env.CLERK_RECIPE === "wallet";
 export default defineConfig({
   testDir: "./tests/browser",
   outputDir: "test-results/" + new URL(baseURL).port,
-  testMatch: process.env.CLERK_RECIPE === "live" ? "live.spec.ts" : "foundation.spec.ts",
+  testMatch: wallet ? "wallet.spec.ts" : process.env.CLERK_RECIPE === "live" ? "live.spec.ts" : ["foundation.spec.ts", "site.spec.ts"],
   workers: 1,
   reporter: "list",
   timeout: 45000,
@@ -19,7 +20,8 @@ export default defineConfig({
     trace: "off",
   },
   webServer: {
-    command: "node node_modules/next/dist/bin/next start -H localhost -p " + new URL(baseURL).port,
+    command: "node " + (wallet ? "--import ./tests/google-http.mjs " : "") +
+      "node_modules/next/dist/bin/next start -H localhost -p " + new URL(baseURL).port,
     url: baseURL, reuseExistingServer: false, timeout: 60000,
     env: { TEST_SIGNING_KEY: "", TEST_OPERATOR_URL: "" },
   },

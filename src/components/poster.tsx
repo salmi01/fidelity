@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { ary } from "@/i18n/ary";
 import { points } from "@/i18n/format";
 import type { ProgramFields } from "@/modules/programs/input";
+import { Brand } from "./brand";
 import { theme } from "./pass";
 
 const t = ary.poster;
@@ -22,14 +23,14 @@ export function Poster({ offer, name, url }: { offer: ProgramFields; name: strin
       page.width = 1600;
       page.height = 2263;
       const ctx = page.getContext("2d")!;
-      ctx.fillStyle = "#fffcf4";
+      ctx.fillStyle = "#FFF8E9";
       ctx.fillRect(0, 0, page.width, page.height);
       ctx.fillStyle = offer.color;
       ctx.fillRect(0, 0, page.width, 32);
       ctx.textAlign = "center";
       function line(text: string, y: number, size: number, weight = 800) {
         ctx.direction = "rtl";
-        ctx.fillStyle = "#251737";
+        ctx.fillStyle = "#003F36";
         ctx.font = weight + " " + size + "px 'Noto Sans Arabic Variable', Arial, sans-serif";
         ctx.fillText(text, 800, y, 1430);
       }
@@ -39,10 +40,13 @@ export function Poster({ offer, name, url }: { offer: ProgramFields; name: strin
       line(rule, 1710, 66, 600);
       line(offer.rewardLabel, 1880, 100);
       line(t.note, 2050, 55, 500);
-      line(ary.brand, 2190, 68);
+      const logo = new Image();
+      logo.src = "/brand/cliyan-logo.svg";
+      await logo.decode();
+      ctx.drawImage(logo, 640, 2130, 320, 76);
       const a = document.createElement("a");
       a.href = page.toDataURL("image/png");
-      a.download = "dima-poster.png";
+      a.download = "cliyan-poster.png";
       a.click();
     } catch { setError(true); }
   }
@@ -55,7 +59,7 @@ export function Poster({ offer, name, url }: { offer: ProgramFields; name: strin
       <QRCodeCanvas ref={qr} value={url} title={t.qr} role="img" aria-label={t.qr} marginSize={4} level="M" size={1024} />
       <div>{rule} <strong><bdi dir="auto">{offer.rewardLabel}</bdi></strong></div>
       <small>{t.note}</small>
-      <b>{ary.brand}</b>
+      <Brand />
     </div>
     <div className="actions">
       <button className="btn primary" onClick={download}><Download size={19} aria-hidden />{t.download}</button>

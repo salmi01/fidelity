@@ -1,5 +1,6 @@
 import { ArrowLeft, Store } from "lucide-react";
 import Link from "next/link";
+import { site } from "@/i18n/site";
 import { MerchantForm } from "@/components/merchant-form";
 import { ary } from "@/i18n/ary";
 import { merchantId } from "@/modules/merchants/input";
@@ -23,7 +24,7 @@ export default async function Merchants({ searchParams }: PageProps<"/app">) {
     </Link>)}
     {next && <Link href={`/app?after=${next}`}>{ary.more}</Link>}
     {cursor.success && <Link href="/app">{ary.back}</Link>}
-    {canCreate ? <MerchantForm /> : !merchants.length && <p>{ary.pilotInfo}</p>}
+    {canCreate ? <MerchantForm /> : !merchants.length && <p>{ary.pilotInfo} <a href="/contact">{site.activate}</a></p>}
     {new URL(runtimeSettings().DATABASE_URL).hostname === "127.0.0.1" && <AccountId id={actor} />}
   </main>;
 }

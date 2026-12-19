@@ -1,36 +1,69 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Gift, LogIn, Smartphone, Wallet } from "lucide-react";
-import { Header } from "@/components/header";
+import { ArrowDownLeft, ArrowLeft, CheckCheck, Coffee, Plus, Sandwich, ScanLine, Scissors, Smartphone } from "lucide-react";
+import { Demo } from "@/components/demo";
+import { SiteFooter, SiteHeader } from "@/components/site-shell";
+import { PilotNotice } from "@/components/legal-links";
 import { ary } from "@/i18n/ary";
+import { site } from "@/i18n/site";
+import { publicMetadata } from "@/site-metadata";
 
-const icons = [Wallet, Smartphone, Gift];
+export const metadata = publicMetadata("/", ary.title, ary.description);
+
+const steps = [ScanLine, Smartphone, CheckCheck];
+const examples = [Coffee, Scissors, Sandwich];
 
 export default function Home() {
   return <>
-    <Header>
-      <Link href="/sign-in" className="btn outline">{ary.signIn}<LogIn aria-hidden size={19} /></Link>
-    </Header>
-    <main className="frame home">
-      <section className="hero">
-        <div className="intro">
-          <h1>{ary.hero[0]} <br /><span>{ary.hero[1]}
-            <svg viewBox="0 0 270 25" aria-hidden="true">
-              <path d="M6 20Q96 -5 262 14Q127 8 76 22" fill="none" stroke="#ffba32" strokeWidth="8" strokeLinecap="round" />
-            </svg>
-          </span></h1>
-          <p>{ary.intro}</p>
-          <Link href="/sign-up" className="btn primary start">{ary.signUp}<ArrowLeft aria-hidden /></Link>
-        </div>
-        <Image className="shop" src="/shop.svg" width={620} height={525} alt="" preload />
+    <SiteHeader />
+    <main className="landing">
+      <div className="dark">
+        <section className="frame hero">
+          <div className="pitch">
+            <h1>{site.headline[0]} <br /><span>{site.headline[1]}
+              <svg viewBox="0 0 320 22" aria-hidden><path fill="currentColor" d="M4 15Q119 -10 309 9Q332 15 306 17Q141 9 13 21Q-5 22 4 15Z" /></svg>
+            </span></h1>
+            <p>{site.promise}</p>
+            <div className="hero-actions">
+              <a href="#demo" className="btn saffron">{site.try}<ArrowDownLeft aria-hidden /></a>
+              <a href="#how">{site.how}</a>
+            </div>
+            <small>{site.demo.hint}</small>
+          </div>
+          <Demo />
+        </section>
+      </div>
+      <div className="awning-strip" />
+      <section className="frame journey" id="how">
+        <h2>{site.how}</h2>
+        <ol>{site.steps.map(([title, text], i) => {
+          const Icon = steps[i]!;
+          return <li key={title}>
+            <div className="step-icon"><Icon size={36} strokeWidth={2} aria-hidden /><bdi>{i + 1}</bdi></div>
+            <div><h3>{title}</h3><p>{text}</p></div>
+          </li>;
+        })}</ol>
       </section>
-      <ul className="benefits">
-        {ary.advantages.map(([title, detail], index) => {
-          const Icon = icons[index]!;
-          return <li key={title}><span className="icon"><Icon size={26} aria-hidden /></span>
-            <div><strong>{title}</strong><p>{detail}</p></div></li>;
-        })}
-      </ul>
+      <section className="frame examples">
+        <div><h2>{site.benefits}</h2><p>{site.examples}</p></div>
+        <ul>{site.useCases.map(([title, text], i) => {
+          const Icon = examples[i]!;
+          return <li key={title}><Icon size={30} aria-hidden /><div><h3>{title}</h3><p>{text}</p></div></li>;
+        })}</ul>
+      </section>
+      <section className="frame faq" id="faq">
+        <h2>{site.faq}</h2>
+        <div>{site.questions.map(([question, answer]) =>
+          <details key={question}>
+            <summary>{question}<Plus size={23} aria-hidden /></summary>
+            <p>{answer}</p>
+          </details>)}</div>
+      </section>
+      <section className="closing">
+        <h2>{site.signature}</h2>
+        <PilotNotice />
+        <Link href="/sign-up" className="btn primary" prefetch={false}>{ary.signUp}<ArrowLeft aria-hidden /></Link>
+      </section>
     </main>
+    <SiteFooter />
   </>;
 }

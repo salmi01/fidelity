@@ -6,6 +6,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
 import { ary, clerkMessage } from "@/i18n/ary";
+import { LegalLinks, PilotNotice } from "./legal-links";
 import { Header } from "./header";
 
 const providerError = z.object({
@@ -92,6 +93,7 @@ export function AccountForm({ mode, invite = false }: { mode: "sign-in" | "sign-
       {step === "email" && <p>{ary.emailInfo}</p>}
       {step === "code" && <p>{ary.sent} <bdi dir="ltr">{email}</bdi></p>}
       {step === "password" && <p>{ary.passwordInfo}</p>}
+      {signup && !invite && step === "email" && <PilotNotice />}
       <form onSubmit={submit} noValidate>
         {step === "email" && <>
           <label htmlFor="email">{ary.email}</label>
@@ -123,6 +125,7 @@ export function AccountForm({ mode, invite = false }: { mode: "sign-in" | "sign-
           setStep("email");
         })}>{ary.change}</button>}
       </form>
+      {signup && <LegalLinks />}
       <p className="center">{signup ? ary.hasAccount : ary.noAccount}{" "}
         <Link href={(signup ? "/sign-in" : "/sign-up") + (invite ? "?invite=1" : "")}>{signup ? ary.signIn : ary.signUp}</Link>
       </p>

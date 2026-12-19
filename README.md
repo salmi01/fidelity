@@ -1,8 +1,60 @@
-# ديما · Carte de fidélité web
+# Cliyan · كليان · Carte de fidélité web
 
-Les lots 1 à 4 couvrent l’espace commerçant, le programme, l’affiche, la carte web anonyme, la caisse, l’équipe et le suivi quotidien. L’interface est en darija marocaine, en écriture arabe de droite à gauche. « ديما » est un nom de travail.
+Les lots 1 à 5 couvrent l’espace commerçant, le programme, l’affiche, la carte web sans compte, la caisse, l’équipe, le suivi quotidien et une copie facultative dans Google Wallet. L’interface est en darija marocaine, en écriture arabe de droite à gauche.
 
-Le dépôt contient le [cahier des charges](CODEX_MVP_FIDELITE.md) et le [bilan de recette](docs/progress.md). Wallet reste désactivé.
+Le dépôt contient le [cahier des charges](CODEX_MVP_FIDELITE.md) et le [bilan de recette](docs/progress.md). Google Wallet est désactivé par défaut.
+
+## Site commercial Cliyan
+
+[Identité visuelle](docs/brand/README.md) · [Objectif](docs/CODEX_GOAL_CLIYAN.md) · [Vérifications avant lancement](docs/launch-checklist.md)
+
+Dans l’installation locale configurée, lancer `npm run dev` avec Node 22. Le script predev vérifie PostgreSQL local, voir plus bas. Garder `APP_ORIGIN=http://localhost:3000` et `GOOGLE_WALLET_ENABLED=false`. Aucun nouveau secret, service, changement DNS ou migration nécessaire pour la refonte. Les quatre pages sont prérendues. Le serveur vérifie toujours sa configuration existante au démarrage.
+
+1. Sur [l’accueil](http://localhost:3000/), choisir « جرّب الكارط ديالك ». Entrer « قهوة Atlas », ajouter trois points puis recommencer. Effacer le nom pour retrouver Café Atlas. L’exemple ne crée ni carte, ni session, ni opération. Les liens et la FAQ restent utilisables sans JavaScript.
+2. Tester la connexion et l’inscription. Un compte seul ne donne pas le droit de créer un commerce. Les [demandes d’activation, d’aide et de confidentialité](http://localhost:3000/contact) ouvrent le logiciel de messagerie. La réception par support@cliyan.com reste à vérifier.
+3. Lire les projets de [confidentialité](http://localhost:3000/privacy) et de [conditions](http://localhost:3000/terms) depuis le pied de page, l’inscription et l’obtention de carte. Les textes sont dans `src/i18n/`.
+4. Pour la recette isolée, exécuter successivement `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` puis `pnpm test:local` avec `$env:PW_CHANNEL = "chrome"` sous Windows. Les captures du site sont sous `.qa/brand/`. Ne pas publier le dossier de recette.
+
+Les URL de partage et canoniques ciblent https://cliyan.com indépendamment de la configuration locale. Un build local ou de prévisualisation interdit l’indexation. Le contexte Netlify `CONTEXT=production` et l’origine publique exacte sont tous deux nécessaires au build de production pour autoriser uniquement l’accueil.
+
+## Lot 5 · Google Wallet
+
+### Recette sans compte Google
+
+Sur ce poste, la cinquième migration et les droits ont été appliqués à la base de développement. Sur une autre base locale déjà configurée, vérifier la cible de `DIRECT_URL`, lancer `pnpm db:migrate`, appliquer `prisma/grants.sql` avec le propriétaire de migration et lancer `pnpm db:generate`. Ne pas réinitialiser la base.
+
+```powershell
+$env:PW_CHANNEL = "chrome"
+pnpm test
+pnpm test:local
+```
+
+La recette recrée une base jetable. Un fournisseur en mémoire vérifie les crédits, les débits, les corrections, les pannes et le blocage. Chrome vérifie d’abord la carte web seule. Un deuxième serveur de test utilise une clé RSA éphémère et des réponses HTTP Google simulées. Il contrôle le bouton arabe, la session de carte, la validation des entrées et le lien signé. La navigation vers Google est interceptée. Aucun faux fournisseur n’est activable dans le serveur normal.
+
+### Essai réel avec un émetteur de démonstration
+
+1. Créer ou utiliser un [émetteur Google Wallet](https://developers.google.com/wallet/retail/loyalty-cards/getting-started/issuer-onboarding) dédié aux essais. Vérifier le [mode démo et le compte de test](https://developers.google.com/wallet/retail/loyalty-cards/getting-started/request-publishing-access). Le choix du mode démo dépend du compte Google. Le commutateur de l’application ne le garantit pas.
+2. Activer l’API Google Wallet dans le projet Cloud de test. Autoriser le [compte de service avec le rôle Developer](https://developers.google.com/wallet/retail/loyalty-cards/getting-started/auth/rest) chez l’émetteur. Garder le fichier JSON hors du dépôt. Ne pas partager la clé dans une conversation.
+3. Dans l’environnement serveur de test, renseigner les quatre variables du tableau ci-dessous. Pour un fichier dotenv, mettre le JSON compact sur une ligne entre apostrophes en conservant les séquences `\n` de la clé PEM. Utiliser un logo public HTTPS conforme aux [consignes de Google](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines). L’intégration utilise un logo commun, le nom du commerce et la couleur du programme. La configuration s’applique à tous les commerces de cet environnement. Ne pas utiliser de données réelles.
+4. Redémarrer avec `npm run dev`. Ouvrir [la carte du café](http://localhost:3000/join/demo-nakhil) avec une carte fictive, conserver le lien de récupération et utiliser le bouton officiel. Le compte test doit voir la carte, le QR personnel et le nombre de points. La classe est créée à la première émission avec `UNDER_REVIEW`. Vérifier son statut si Google refuse la création de l’objet.
+5. Créditer la carte en caisse puis lancer `pnpm wallet:run` pour exécuter un passage local. Comparer le solde web et la copie Wallet. Répéter avec une remise et une correction. Sur une carte jetable, tester le blocage, le refus immédiat en caisse puis la désactivation côté Google après reprise. Utiliser une origine HTTPS de test accessible pour les téléphones réels. Consigner séparément Android et iPhone, l’état de la classe et le délai observé.
+6. Remettre `GOOGLE_WALLET_ENABLED=false` et redémarrer pour masquer le bouton et suspendre les appels. Les objets déjà émis ne sont pas retirés par cette action. Terminer les désactivations avant de suspendre le traitement. Conserver l’identifiant d’émetteur stable pour les cartes liées.
+
+### Synchronisation et reprise
+
+Le POST `/api/cards/[id]/wallet/google` requiert une session de cette carte, la même origine et un corps JSON vide `{}`. Les demandes sont limitées à dix par minute par carte. La liaison PENDING et le travail à faire sont enregistrés avant le premier appel. Une classe correspond à un programme et un objet à une carte. Le [lien signé](https://developers.google.com/wallet/retail/loyalty-cards/web) référence l’objet existant. Ne journaliser ni le lien ni le QR. La copie contient le QR personnel, le solde, le nom du commerce et les informations du programme. Elle ne contient ni le lien de récupération ni les identifiants Clerk.
+
+Les mises à jour de version et le blocage alimentent la file dans PostgreSQL. Les appels réseau se font hors transaction avec un délai global de 9 secondes par objet. Les synchronisations utilisent un solde absolu et le QR signé avec la clé courante. Un bail de 60 secondes et un jeton empêchent une confirmation tardive d’effacer une mise à jour. Un blocage est prioritaire. Un passage de réconciliation est prévu 24 heures après une synchronisation réussie. Une désactivation confirmée retire la tâche.
+
+La [fonction Netlify planifiée](https://docs.netlify.com/build/functions/scheduled-functions/) `netlify/functions/wallet-sync.ts` prend au plus quatre tâches par passage, toutes les cinq minutes sur un déploiement publié. Cela représente 288 passages par jour, 8 640 sur 30 jours, avec au plus 1 152 traitements planifiés par jour. Le processus réutilise sa connexion locale au pool. Sur Netlify, fournir les variables serveur aussi aux fonctions. Même désactivée, une fonction planifiée déployée peut être invoquée mais ne contacte ni PostgreSQL ni Google. En local, lancer la commande manuellement. Le rapport donne la durée et les compteurs de résultats. Comparer les consommations réelles Netlify et PostgreSQL à ces volumes avant le pilote.
+
+En cas d’échec, les quatre nouvelles tentatives deviennent éligibles après 5, 10, 20 puis 40 minutes, au prochain passage. Après le cinquième échec, surveiller `WALLET_RETRY_LIMIT`. Corriger la cause, puis utiliser les commandes suivantes avec le rôle opérateur séparé. Une reprise ne crédite aucun point.
+
+```sh
+pnpm wallet:admin list
+pnpm wallet:admin retry <merchantId> <cardId>
+pnpm wallet:run
+```
 
 ## Essayer le lot 4 sur ce poste
 
@@ -123,13 +175,15 @@ Copier `.env.example` dans `.env`. Renseigner les valeurs servant à Next.js pui
 | `.env` | `CLERK_SECRET_KEY` | Clé serveur `sk_test_…` de la même instance |
 | `.env` | `CLERK_JWT_KEY` | Facultative. Clé publique PEM de cette instance pour la vérification locale, à renouveler lors des rotations. Vide par défaut pour utiliser le mécanisme de clés de Clerk |
 | `.env.migration` | `DIRECT_URL` | URL directe de `dima_migrate` sur la même base, lue par Prisma CLI |
-| `.env.operator` | `PILOT_DATABASE_URL` | URL de `dima_operator` sur cette base. Ce rôle administre uniquement les autorisations pilote |
+| `.env.operator` | `PILOT_DATABASE_URL` | URL de `dima_operator` sur cette base. Autorisations pilote, consultation et reprise des anomalies Wallet |
 | `.env.operator` | `SEED_DATABASE_URL` | URL locale du propriétaire des tables pour les données fictives. Hôte 127.0.0.1, base `dima_local`, sans paramètres |
 | `.env.operator` | `DEMO_OWNER_A`, `DEMO_STAFF_A`, `DEMO_OWNER_B`, `DEMO_STAFF_B` | Facultatives. Identifiants Clerk des comptes de développement pour les deux commerces |
 | `.env` | `CARD_QR_SIGNING_KEY`, `RATE_LIMIT_KEY` | Deux valeurs secrètes indépendantes de 32 octets, chacune représentée par 64 caractères hexadécimaux minuscules |
 | `.env` | `CARD_QR_PREVIOUS_KEY` | Facultative, ancienne clé de signature pendant une rotation. Les nouveaux QR utilisent la clé courante. Le vérificateur accepte une liste de clés |
-| `.env` | `GOOGLE_WALLET_ISSUER_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` | Réservées, laisser vides |
-| `.env` | `GOOGLE_WALLET_ENABLED` | Conserver `false` |
+| `.env` | `GOOGLE_WALLET_ENABLED` | `false` par défaut. Passer à `true` uniquement pour un environnement configuré |
+| `.env` | `GOOGLE_WALLET_ISSUER_ID` | Identifiant numérique de l’émetteur de test |
+| `.env` | `GOOGLE_SERVICE_ACCOUNT_JSON` | JSON privé du compte de service Google, clé RSA de 2048 bits minimum, uniquement côté serveur |
+| `.env` | `GOOGLE_WALLET_LOGO_URL` | URL HTTPS publique du logo sans paramètres ni fragment |
 
 Sur une installation neuve, générer séparément chaque clé avec `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` dans un terminal privé. Garder ces clés stables et hors de Git. L’instrumentation Node valide les variables au démarrage et indique seulement les noms incorrects. Les variables de l’opérateur et du propriétaire de base restent hors du processus web.
 

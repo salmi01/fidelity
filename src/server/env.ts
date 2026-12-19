@@ -20,7 +20,7 @@ const settings = z.object({
   CARD_QR_SIGNING_KEY: secret,
   CARD_QR_PREVIOUS_KEY: secret.optional(),
   RATE_LIMIT_KEY: secret,
-  GOOGLE_WALLET_ENABLED: z.literal("false").optional(),
+  GOOGLE_WALLET_ENABLED: z.enum(["false", "true"]).default("false"),
 }).refine((s) => s.CARD_QR_SIGNING_KEY !== s.RATE_LIMIT_KEY, { path: ["RATE_LIMIT_KEY"] })
   .refine((s) => s.CLERK_SECRET_KEY.split("_")[1] === s.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY.split("_")[1],
   { path: ["CLERK_SECRET_KEY"] });

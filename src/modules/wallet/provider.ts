@@ -1,0 +1,19 @@
+export type WalletCard = {
+  merchantId: string; cardId: string; programId: string; merchantName: string;
+  title: string; color: string; rewardLabel: string; threshold: number;
+  balance: number; version: number; qrVersion: number; externalId: string;
+  pending: boolean;
+};
+
+export interface WalletProvider {
+  readonly issuer: string;
+  createSaveLink(externalId: string): string;
+  syncCard(card: WalletCard, qr: string, signal: AbortSignal): Promise<void>;
+  deactivate(externalId: string, signal: AbortSignal): Promise<void>;
+}
+
+export class WalletError extends Error {
+  constructor(readonly code: "AUTH" | "NETWORK" | "REMOTE" | "CONFIG" | "INVALID") {
+    super(code);
+  }
+}

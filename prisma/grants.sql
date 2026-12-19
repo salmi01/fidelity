@@ -10,6 +10,10 @@ GRANT EXECUTE ON FUNCTION public.team_members(uuid,uuid), public.use_invite(text
 GRANT SELECT (id,merchant_id,created_by,created_at,expires_at,consumed_at,revoked_at),
   INSERT (merchant_id,created_by,token_hash), UPDATE (revoked_at) ON public.invitations TO dima_app;
 GRANT SELECT ON public.owner_cards TO dima_app;
+GRANT EXECUTE ON FUNCTION public.wallet_prepare(uuid,text,text), public.wallet_claim(uuid),
+  public.wallet_finish(uuid,uuid,integer,boolean,text) TO dima_app;
+GRANT EXECUTE ON FUNCTION public.wallet_retry(uuid,uuid) TO dima_operator;
+GRANT SELECT ON public.wallet_failures TO dima_operator;
 GRANT SELECT, UPDATE (title,color,reward_label,threshold,status,activated_at) ON public.programs TO dima_app;
 GRANT EXECUTE ON FUNCTION public.join_offer(text), public.issue_card(text,text,text,text),
   public.recover_card(text,text), public.read_web_card(uuid,text), public.count_attempt(text) TO dima_app;

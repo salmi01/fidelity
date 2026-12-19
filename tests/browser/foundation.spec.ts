@@ -75,24 +75,28 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
     await mobile(page);
-    await expect(page.locator("body")).not.toContainText(/[a-zA-Z]/);
+    expect((await page.locator("body").innerText()).replace("Café Atlas", "")).not.toMatch(/[a-zA-Z]/);
     await page.screenshot({ path: ".qa/home-" + width + ".png", fullPage: true });
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: ary.signIn })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading")).toHaveText(ary.signIn);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(ary.signIn);
     await mobile(page);
     await page.getByLabel(ary.email).fill("invalid");
     await page.keyboard.press("Enter");
     await expect(page.locator("form").getByRole("alert")).toHaveText(ary.emailError);
     await page.getByRole("link", { name: ary.signUp }).click();
     await expect(page.getByRole("heading")).toHaveText(ary.signUp);
+    await expect(page.locator('a[href="/privacy"]')).toBeVisible();
+    await expect(page.locator('a[href="/terms"]')).toBeVisible();
+    await expect(page.locator('a[href="/contact"]')).toBeVisible();
+    await page.screenshot({ path: ".qa/brand/signup-" + width + ".png", fullPage: true });
     await mobile(page);
-    await expect(page.locator("body")).not.toContainText(/[a-zA-Z]/);
+    await expect(page.locator("body")).not.toContainText(/[a-zA-Z]/, { useInnerText: true });
     await page.goto("/absente");
     await expect(page.getByRole("heading")).toHaveText(ary.notFound);
-    await expect(page.locator("body")).not.toContainText(/[a-zA-Z]/);
+    await expect(page.locator("body")).not.toContainText(/[a-zA-Z]/, { useInnerText: true });
   });
 
   test("espace privé et nom mixte à " + width, async ({ page }) => {
@@ -101,6 +105,8 @@ for (const width of [320, 390]) {
     await page.setExtraHTTPHeaders(session(a.owner));
     await page.goto("/app");
     await expect(page.getByText(a.name)).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.locator(".brand img")).toHaveAttribute("alt", "Cliyan");
     await expect(page.getByLabel(ary.accountId)).toHaveValue(a.owner);
     await expect(page.getByText(b.name)).toHaveCount(0);
     await mobile(page);
@@ -179,6 +185,9 @@ test("configuration, affiche, deux commerces, récupération et session limitée
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".poster")).toBeVisible();
   await expect(page.locator(".settings")).toBeHidden();
+  await page.setViewportSize({ width: 794, height: 1123 });
+  await expect(page.locator(".poster img")).toHaveAttribute("alt", "Cliyan");
+  await page.screenshot({ path: ".qa/brand/poster.png", fullPage: true });
   await page.emulateMedia({ media: "screen" });
   await page.setViewportSize({ width: 1350, height: 940 });
   await page.screenshot({ path: ".qa/active.png", fullPage: true });
@@ -196,11 +205,15 @@ test("configuration, affiche, deux commerces, récupération et session limitée
   first.on("request", (req) => calls.push(req.url()));
   await first.goto(url);
   await mobile(first);
+  await expect(first.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(first.locator('a[href="/privacy"]')).toBeVisible();
+  await expect(first.locator('a[href="/terms"]')).toBeVisible();
   expect(calls.some((u) => u.includes("/api/join/"))).toBe(false);
   await first.screenshot({ path: ".qa/join.png", fullPage: true });
   await first.getByRole("button", { name: ary.card.join }).click();
   await expect(first.locator(".personal")).toBeVisible();
   await mobile(first);
+  await expect(first.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   const privatePath = new URL(first.url()).pathname;
   expect(new URL(first.url()).hash).toBe("");
   await first.screenshot({ path: ".qa/pass.png", fullPage: true });
@@ -221,6 +234,8 @@ test("configuration, affiche, deux commerces, récupération et session limitée
   const raw = await request.get(privatePath);
   expect((await raw.text()).includes(qr)).toBe(false);
   expect((await client.request.get(api)).headers()["cache-control"]).toContain("no-store");
+  await expect(first.getByRole("button", { name: ary.wallet.add })).toHaveCount(0);
+  expect((await client.request.post(api + "/wallet/google", { data: {}, headers: { Origin: origin } })).status()).toBe(404);
   await first.getByRole("button", { name: ary.card.present }).click();
   await expect(first.getByRole("dialog")).toBeVisible();
   await first.keyboard.press("Escape");

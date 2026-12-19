@@ -61,12 +61,12 @@ export function TeamManager({ shop, team, timezone, origin, paged }: Props) {
     {link && <div className="manage-link">
       <label htmlFor="invitation">{t.link} · <bdi dir="ltr">{link.id.slice(0,8)}</bdi></label>
       <input id="invitation" dir="ltr" readOnly value={url} onFocus={event => event.target.select()} />
-      <small>{t.private}</small>
+      <small className="warning">{t.private}</small>
       {origin.startsWith("http://") && <small>{t.local}</small>}
       <button className="btn outline" onClick={copy}>{ary.card.copy}</button>
     </div>}
     {error && !target && <p role="alert">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status" className={notice === ary.card.manualCopy ? "warning" : undefined}>{notice}</p>}
     <h2>{t.staff}</h2>
     {!team.staff.length && <p>{t.none}</p>}
     {team.staff.map(member => <div key={member.id} className="manage-row">
@@ -91,7 +91,7 @@ export function TeamManager({ shop, team, timezone, origin, paged }: Props) {
     <dialog className="sheet" aria-label={t.title} ref={dialog} onCancel={e => { if (busy) e.preventDefault(); }}
       onClose={() => { setTarget(undefined); setError(""); }}>
       {target && <>
-        <strong>{target.kind === "staff" ? t.confirmRemove : t.confirmCancel}</strong>
+        <strong className="warning">{target.kind === "staff" ? t.confirmRemove : t.confirmCancel}</strong>
         <bdi dir="ltr">{target.label}</bdi>
         {error && <p role="alert">{error}</p>}
         <button className="btn stop-access" disabled={busy} onClick={() => mutate(target)}>

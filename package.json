@@ -12,7 +12,7 @@
     "dev": "next dev -H localhost",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "eslint src tests scripts prisma *.ts *.mjs --max-warnings 0",
+    "lint": "eslint src tests scripts prisma netlify *.ts *.mjs --max-warnings 0",
     "typecheck": "prisma generate && next typegen && tsc --noEmit",
     "test": "vitest run tests/unit",
     "test:db": "tsx tests/local.ts --db-only",
@@ -23,6 +23,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "demo:card": "tsx scripts/demo-card.ts",
+    "wallet:run": "tsx scripts/wallet-run.ts",
+    "wallet:admin": "tsx scripts/wallet-admin.ts",
     "pilot": "tsx scripts/pilot.ts"
   },
   "dependencies": {

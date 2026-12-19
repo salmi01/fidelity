@@ -6,6 +6,7 @@ import { ary } from "@/i18n/ary";
 import type { WebCard } from "@/modules/cards/service";
 import { CardError, failure, getCard, remember, requestCard } from "./card-browser";
 import { Pass, PersonalQr } from "./pass";
+import { WalletButton } from "./wallet-button";
 
 const t = ary.card;
 
@@ -30,12 +31,12 @@ function PrivateLink({ url }: { url: string }) {
       <button className="btn primary" onClick={copy}>
         {result === "copied" ? <Check aria-hidden /> : <Copy size={18} aria-hidden />}{t.copy}
       </button>
-      {result && <p role="status">{t[result]}</p>}
+      {result && <p role="status" className={result === "manualCopy" ? "warning" : undefined}>{t[result]}</p>}
     </details>
   </div>;
 }
 
-export function CardView({ id }: { id: string }) {
+export function CardView({ id, walletEnabled }: { id: string; walletEnabled: boolean }) {
   const [card, setCard] = useState<WebCard>();
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
@@ -114,7 +115,7 @@ export function CardView({ id }: { id: string }) {
       </button>
     </div>
     {error && <p role="alert">{error}</p>}
-    {message && <p role="status">{message}</p>}
+    {message && <p role="status" className={message === t.blockedStorage ? "warning" : undefined}>{message}</p>}
     {!card && <p>{error ? t.access : ary.loading}</p>}
     {card && <Pass merchantName={card.merchantName} fields={card} card={card}>
       <button className="personal" aria-label={t.present} onClick={() => {
@@ -125,6 +126,7 @@ export function CardView({ id }: { id: string }) {
         <Expand size={18} aria-hidden />
       </button>
     </Pass>}
+    {card && walletEnabled && <WalletButton id={id} />}
     {link && <PrivateLink url={link} />}
     <dialog className="sheet present" ref={dialog} aria-label={t.show} onClose={() => setPresenting(false)}>
       {card && <>

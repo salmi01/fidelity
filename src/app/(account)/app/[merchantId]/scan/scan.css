@@ -2,17 +2,17 @@
 .checkout h1 { font-size: clamp(1.34rem, 5vw, 1.8rem); }
 .checkout .lens, .checkout video, .checkout-balance {
   display: grid; place-items: center; inline-size: 100%; border-radius: 24px;
-  background: radial-gradient(ellipse at 20% 0%, #553393, #251737 78%); color: #fff;
+  background: var(--ink); color: var(--paper);
 }
-.checkout .lens { padding-block: 32px; color: #bdffdf; }
+.checkout .lens { padding-block: 32px; color: var(--mint); }
 .checkout video { max-block-size: 42vh; object-fit: contain; background: var(--ink); }
 .checkout-balance { padding: 22px 12px; text-align: center; }
-.checkout-balance strong { font-size: 1.35rem; color: #bdffdf; }
+.checkout-balance strong { font-size: 1.35rem; color: var(--mint); }
 .checkout-balance > * { min-inline-size: 0; max-inline-size: 100%; }
-.checkout .gift { background: #ffdc81; color: var(--ink); }
-.checkout .gift:disabled { background: #ede8f3; cursor: default; }
+.checkout .gift { background: var(--action); color: var(--ink); }
+.checkout .gift:disabled { background: var(--border); cursor: default; }
 .checkout [role=status] { color: #006555; font-weight: 800; text-align: center; }
-.checkout .check-confirm { display: grid; gap: 14px; padding: 16px; background: #fffcf4; border-radius: 18px; }
+.checkout .check-confirm { display: grid; gap: 14px; padding: 16px; background: var(--paper); border-radius: 18px; }
 .checkout .btn { padding-inline: 12px; }
 .checkout summary { cursor: pointer; font-weight: 750; }
 .checkout .entry { display: flex; gap: 8px; align-items: center; justify-content: space-between;

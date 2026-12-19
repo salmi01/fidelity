@@ -8,6 +8,8 @@ import { digest } from "../../src/modules/cards/crypto";
 import { operate, scan } from "../../src/modules/loyalty/service";
 import { blockCard, createInvitation, readTeam, revoke, useInvitation } from "../../src/modules/merchants/team";
 import { report, activity } from "../../src/modules/merchants/report";
+import { claim, deliver, saveCard, synchronize } from "../../src/modules/wallet/service";
+import { FakeWallet } from "./fake-wallet";
 
 const admin = openDatabase(localDatabase(process.env.SEED_DATABASE_URL, true));
 const db = openDatabase(localDatabase(process.env.DATABASE_URL, true));
@@ -200,6 +202,91 @@ it("sérialise les passages, cadeaux et corrections sans franchir les limites du
   await admin.card.update({ where: { id: cardId }, data: { status: "BLOCKED" } });
   await expect(read()).rejects.toThrow("NOT_FOUND");
   await expect(earn(12)).rejects.toThrow("NOT_FOUND");
+}, 30000);
+
+it("isole Wallet, résiste aux pannes et converge vers le dernier solde avant désactivation", async () => {
+  const shop = await createMerchant(db, a.owner, input);
+  const fields = { title: "كارط", threshold: 2, color: "#7840dd", rewardLabel: "قهوة" };
+  await changeProgram(db, a.owner, shop.id, { kind: "edit", fields });
+  await changeProgram(db, a.owner, shop.id, { kind: "activate", fields });
+  const { cardId, session } = await issueCard(db, shop.slug);
+  const other = await issueCard(db, shop.slug);
+  const key = "a".repeat(64);
+  const wallet = new FakeWallet();
+  const save = () => saveCard(db, wallet, key, cardId, session);
+  const sync = () => synchronize(db, wallet, key);
+  const earn = (expectedVersion: number) => operate(db, a.owner, shop.id, crypto.randomUUID(),
+    { kind: "EARN", cardId, expectedVersion, confirmRecent: true });
+  const where = { merchantId: shop.id, cardId };
+  const due = () => admin.walletJob.updateMany({ where, data: { dueAt: new Date(0) } });
+  const status = () => admin.walletJob.findFirstOrThrow({ where });
+  await expect(saveCard(db, wallet, key, cardId, other.session)).rejects.toThrow("SESSION_INVALID");
+  expect(wallet.calls).toBe(0);
+  await expect(db.walletPass.findMany()).rejects.toThrow();
+  await earn(0);
+  expect(await admin.walletJob.count({ where })).toBe(0);
+  wallet.beforeSync = async () => {
+    expect(await admin.walletPass.findFirst({ where })).toMatchObject({ state: "PENDING" });
+    await earn(1);
+  };
+  const [one, two] = await Promise.all([save(), save()]);
+  wallet.beforeSync = undefined;
+  expect(one).toEqual(two);
+  expect(wallet.calls).toBe(1);
+  const id = wallet.issuer + ".dima_card_" + cardId;
+  expect(wallet.objects.get(id)).toMatchObject({ balance: 1, qr: (await webCard(db, cardId, session, key)).qr });
+  expect(await status()).toMatchObject({ targetVersion: 2, attempts: 0 });
+  wallet.fail = true;
+  expect(await sync()).toMatchObject({ RETRY: 1 });
+  expect(await sync()).toMatchObject({ jobs: 0 });
+  const gift = await operate(db, a.owner, shop.id, crypto.randomUUID(), { kind: "REDEEM", cardId, expectedVersion: 2 });
+  expect(gift.balanceAfter).toBe(0);
+  await operate(db, a.owner, shop.id, crypto.randomUUID(),
+    { kind: "REVERSE", operationId: gift.operationId, expectedVersion: 3, reason: "خطأ" });
+  await earn(4);
+  expect(await status()).toMatchObject({ targetVersion: 5, attempts: 1, lastErrorCode: "REMOTE" });
+  for (let attempt = 2; attempt <= 5; attempt++) {
+    await due();
+    const result = await sync();
+    expect(result[attempt === 5 ? "FAILED" : "RETRY"]).toBe(1);
+  }
+  await due();
+  expect((await sync()).jobs).toBe(0);
+  expect((await webCard(db, cardId, session, key)).balance).toBe(3);
+  expect(await admin.operation.count({ where })).toBe(5);
+  const operator = openDatabase(localDatabase(process.env.PILOT_DATABASE_URL, true));
+  try {
+    expect(await operator.$queryRaw`SELECT * FROM public.wallet_failures`).toHaveLength(1);
+    expect(await operator.$queryRaw`SELECT public.wallet_retry(${shop.id}::uuid,${cardId}::uuid) AS ok`)
+      .toEqual([{ ok: true }]);
+  } finally { await operator.$disconnect(); }
+  wallet.fail = false;
+  const [stale] = await claim(db, null);
+  expect(await claim(db, null)).toHaveLength(0);
+  await admin.walletJob.updateMany({ where, data: { leaseUntil: new Date(0) } });
+  const [live] = await claim(db, null);
+  expect(await deliver(db, wallet, key, stale!)).toBe("STALE");
+  expect((await status()).leaseToken).toBe(live!.leaseToken);
+  expect(await deliver(db, wallet, key, live!)).toBe("DONE");
+  expect(wallet.objects.get(id)?.balance).toBe(3);
+  expect(await admin.walletPass.findFirst({ where })).toMatchObject({ syncedVersion: 5 });
+  await due();
+  expect((await sync()).DONE).toBe(1);
+  await earn(5);
+  wallet.beforeSync = async () => { await blockCard(db, a.owner, shop.id, cardId, "ضاعت"); };
+  expect((await sync()).QUEUED).toBe(1);
+  expect((await sync()).DONE).toBe(1);
+  expect(wallet.objects.get(id)?.active).toBe(false);
+  expect(await admin.walletJob.count({ where })).toBe(0);
+  await expect(save()).rejects.toThrow("SESSION_INVALID");
+  wallet.beforeSync = undefined;
+  wallet.fail = true;
+  await expect(saveCard(db, wallet, key, other.cardId, other.session)).rejects.toThrow("WALLET_UNAVAILABLE");
+  expect((await webCard(db, other.cardId, other.session, key)).balance).toBe(0);
+  await admin.walletJob.updateMany({ where: { cardId: other.cardId }, data: { dueAt: new Date(0) } });
+  wallet.fail = false;
+  expect((await sync()).DONE).toBe(1);
+  expect(wallet.objects.size).toBe(2);
 }, 30000);
 
 it("consomme un lien une seule fois, révoque immédiatement et préserve les rôles", async () => {

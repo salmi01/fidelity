@@ -1,3 +1,45 @@
+# Cliyan · Identité et site commercial
+
+Recette locale du 18 décembre 2026 sur la branche de travail `master`. Les travaux du lot 5 présents dans le répertoire sont conservés. Les anciennes mentions de marque dans les comptes rendus ci-dessous sont historiques.
+
+- [Tracés, exports et règles d’usage](brand/README.md) dans `public/brand`, composant partagé dans `src/components/brand.tsx`. L’affiche PNG et imprimée conserve le QR et ses marges. Le nom et la couleur de chaque commerce sont prioritaires sur sa carte.
+- Accueil RTL avec aperçu fictif et FAQ, contact par mailto et deux projets de textes en darija. Les quatre routes /, /contact, /privacy et /terms sont statiques, hors du périmètre du proxy Clerk. Les boutons de compte ne préchargent pas les pages Clerk. Aucun appel métier dans le site commercial. Le contrôle de configuration existant du serveur au démarrage demeure.
+- Métadonnées par page, indexation fermée par défaut. Les identifiants internes et la configuration locale demeurent inchangés. Aucun achat de domaine, envoi de courriel, changement DNS, déploiement ou accès à Neon.
+
+| Contrôle | Résultat local |
+| --- | --- |
+| `pnpm lint`, `pnpm typecheck`, `pnpm build` | Réussis. Les pages commerciales sont prérendues avec Next.js 16.5.1 |
+| `pnpm test` | 25 tests unitaires réussis |
+| `pnpm test:local` | 12 tests PostgreSQL, cinq migrations sur cluster temporaire, aucun écart de schéma ni de solde sur les sept cartes contrôlées |
+| Chrome avec Playwright | 18 parcours, dont cinq pour le site commercial. Un parcours supplémentaire simule Google Wallet. Les sessions de test passent par des signatures locales éphémères |
+| Contraste sRGB | Crème sur vert 11,25 pour 1, vert sur safran 7,80 pour 1, vert sur menthe 9,02 pour 1. Contrôle ciblé, sans certification globale |
+| Revue visuelle | 320, 390, 768 et 1440 px. Navigation clavier, focus, nom arabe et mixte, récompense à 10/10, progression complète et retour à 7. Comparaison des deux logos, favicon 16/32 px et émulation impression A4. Le QR est décodé à l’écran et dans le PNG |
+
+Captures locales ignorées par Git dans `.qa/brand/` avec les noms `home-<largeur>.png`, `reward-<largeur>.png`, `privacy-<largeur>.png`, `terms-<largeur>.png`, `contact-<largeur>.png`, `signup-320.png`, `signup-390.png` et `poster.png`. Autres écrans fictifs sous `.qa/`, notamment `editor.png` et `join.png`.
+
+La première passe a révélé que le chargement global pouvait masquer le contenu sans JavaScript. Il est maintenant limité aux comptes. La recette sans script vérifie le contenu, les liens et la FAQ. Le champ et le bouton de la démo attendent l’hydratation. Autres corrections effectuées sur l’alignement du logo en RTL, les noms longs, les pictogrammes d’avertissement, la capture après animation et les sélecteurs Playwright qui confondaient métadonnées et texte visible.
+
+Restent hors de cette recette les vrais comptes Clerk et Google, les appareils physiques, l’impression papier, le domaine et la réception de support@cliyan.com. Les [vérifications de lancement](launch-checklist.md) incluent les formalités CNDP, l’identité de l’exploitant et la validation des textes. Aucun changement des règles d’accès pilote, des contrats d’API ou des données du commerce réel.
+
+# Lot 5 · Google Wallet
+
+Recette locale du 17 décembre 2026. Migration `20261217000100_wallet` et droits appliqués à `127.0.0.1:55438/dima_local` après validation sur PostgreSQL isolé. Google Wallet est désactivé dans la configuration de travail. Aucun envoi de carte à Google, aucune écriture Neon et aucun déploiement.
+
+| Vérification | Résultat |
+| --- | --- |
+| `pnpm lint`, `pnpm typecheck`, `npm run build` | Réussis, route dynamique d’émission incluse |
+| `pnpm test` | 25 tests réussis. Configuration, signatures RSA, authentification et requêtes Google avec réponses simulées |
+| `pnpm test:db` | 12 tests PostgreSQL réussis. Cinq migrations depuis le vide, sans écart Prisma. Journal cohérent sur sept cartes |
+| `pnpm test:local` avec `PW_CHANNEL=chrome` | 13 parcours avec Wallet désactivé et un parcours Wallet avec serveur HTTP simulé, à 320 px |
+| `pnpm db:check` sur la base de développement | Une carte, aucun écart de solde ou de version |
+| `pnpm wallet:admin list` et `pnpm wallet:run` | Aucune anomalie locale. Traitement désactivé, zéro tâche exécutée |
+
+La recette confirme la liaison avant appel, un seul objet lors de deux demandes concurrentes et la prise en compte d’un crédit pendant l’émission. Après cinq échecs simulés, la carte web affiche trois points et le journal conserve ses cinq opérations. La reprise avec le rôle opérateur synchronise trois points à la version 5. Un ancien bail ne peut pas valider le travail d’un autre processus. Un blocage pendant la mise à jour entraîne une désactivation prioritaire. Un échec de première émission laisse la carte web utilisable.
+
+La cadence de cinq minutes représente 288 passages en 24 heures. Lors d’une mesure locale de `tests/measure-wallet.ts`, 288 lectures rapprochées avec la file au repos ont pris 400 ms au total, sans appel au fournisseur. Cette mesure exclut les démarrages à froid, le réseau distant et la facturation. La fonction Netlify n’a pas été déployée. Mesurer les coûts et les délais sur l’environnement cible avant le pilote.
+
+L’identifiant d’émetteur et le compte de service ne sont pas renseignés. Le test réel Google, la validation du logo et de la classe, les essais Android et iPhone et la vérification des droits de diffusion restent à faire. Le bouton arabe provient des [ressources officielles Google](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines). Ses libellés, la mention de test et les écrans de connexion ou d’enregistrement Google sont contrôlés par Google. Voir le [guide local](../README.md) pour les commandes, la configuration et la procédure de reprise.
+
 # Lot 4 · Équipe et suivi
 
 Recette du 16 décembre 2026. Migration `20261216000200_team_reporting` et droits appliqués à `127.0.0.1:55438/dima_local` après validation PostgreSQL sur un cluster temporaire. Aucune écriture sur Neon, aucun déploiement et aucune activation Wallet.

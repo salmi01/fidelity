@@ -76,6 +76,7 @@ try {
   cli("tsx/dist/cli.mjs", ["scripts/pilot.ts", "disable", "user_disabled"], testDb);
   cli("vitest/vitest.mjs", ["run", "tests/integration"], testDb);
   cli("tsx/dist/cli.mjs", ["scripts/check-balances.ts"], { DIRECT_URL: direct });
+  cli("tsx/dist/cli.mjs", ["tests/measure-wallet.ts"], testDb);
 
   if (!process.argv.includes("--db-only")) {
     const live = process.argv.includes("--clerk");
@@ -100,6 +101,17 @@ try {
       ...env, CLERK_RECIPE: live ? "live" : "local", TEST_OPERATOR_URL: operatorUrl,
       TEST_SIGNING_KEY: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
     });
+    if (!live) {
+      const googleKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+      cli("@playwright/test/cli.js", ["test"], {
+        ...env, APP_ORIGIN: "http://localhost:" + await freePort(), CLERK_RECIPE: "wallet",
+        GOOGLE_WALLET_ENABLED: "true", GOOGLE_WALLET_ISSUER_ID: "123456789",
+        GOOGLE_WALLET_LOGO_URL: "https://example.invalid/logo.png",
+        GOOGLE_SERVICE_ACCOUNT_JSON: JSON.stringify({ type: "service_account",
+          client_email: "test@isolated.iam.gserviceaccount.com",
+          private_key: googleKey.export({ type: "pkcs8", format: "pem" }).toString() }),
+      });
+    }
   }
 } finally {
   if (started) run(join(bin, "pg_ctl"), ["-D", data, "-w", "-m", "fast", "stop"]);

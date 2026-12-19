@@ -100,6 +100,7 @@ enum CardStatus {
 }
 
 model Card {
+  passes       WalletPass[]
   operations Operation[]
   id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   merchantId   String        @map("merchant_id") @db.Uuid
@@ -168,6 +169,41 @@ model CardSession {
   @@index([expiresAt])
   @@index([merchantId, cardId])
   @@map("card_sessions")
+}
+
+model WalletPass {
+  merchantId    String    @map("merchant_id") @db.Uuid
+  cardId        String    @map("card_id") @db.Uuid
+  provider      String
+  externalId    String    @unique @map("external_id")
+  state         String    @default("PENDING")
+  syncedVersion Int?      @map("synced_version")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  card          Card      @relation(fields: [merchantId, cardId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  job           WalletJob?
+
+  @@id([merchantId, cardId, provider])
+  @@unique([cardId, provider])
+  @@map("wallet_passes")
+}
+
+model WalletJob {
+  merchantId    String    @map("merchant_id") @db.Uuid
+  cardId        String    @map("card_id") @db.Uuid
+  provider      String
+  targetVersion Int       @map("target_version")
+  deactivate    Boolean   @default(false)
+  attempts      Int       @default(0)
+  dueAt         DateTime  @default(now()) @map("due_at") @db.Timestamptz(6)
+  leaseUntil    DateTime? @map("lease_until") @db.Timestamptz(6)
+  leaseToken    String?   @map("lease_token") @db.Uuid
+  lastErrorCode String?   @map("last_error_code")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  pass          WalletPass @relation(fields: [merchantId, cardId, provider], references: [merchantId, cardId, provider], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([merchantId, cardId, provider])
+  @@index([dueAt])
+  @@map("wallet_jobs")
 }
 
 model RateLimit {

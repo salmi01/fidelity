@@ -5,13 +5,13 @@ import { AccessError } from "@/modules/merchants/errors";
 import { db } from "./db";
 import { runtimeSettings } from "./env";
 
-export async function limit(request: Request, action: "join" | "recover" | "scan" | "invite", actor = "") {
+export async function limit(request: Request, action: "join" | "recover" | "scan" | "invite" | "wallet", actor = "") {
   // Ignorer les en-têtes IP libres. En local la limite est partagée.
   const ip = process.env.NETLIFY === "true" ? request.headers.get("x-nf-client-connection-ip") : null;
   const source = ip && isIP(ip) ? ip : "local";
   const bucket = createHmac("sha256", Buffer.from(runtimeSettings().RATE_LIMIT_KEY, "hex"))
     .update(action + ":" + (actor || source)).digest("hex");
   const [row] = await db().$queryRaw<{ total: number }[]>`SELECT public.count_attempt(${bucket}) AS total`;
-  const limits = { join: 20, recover: 10, scan: 40, invite: 20 };
+  const limits = { join: 20, recover: 10, scan: 40, invite: 20, wallet: 10 };
   if (!row || row.total > limits[action]) throw new AccessError("RATE_LIMITED");
 }

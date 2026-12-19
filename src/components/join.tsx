@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ary } from "@/i18n/ary";
 import type { Offer } from "@/modules/programs/input";
 import { CardError, failure, getCard, remember, remembered, requestCard } from "./card-browser";
+import { LegalLinks } from "./legal-links";
 import { Pass } from "./pass";
 
 const t = ary.card;
@@ -60,5 +61,6 @@ export function Join({ offer, slug }: { offer: Offer; slug: string }) {
     <button className="btn primary" onClick={join} disabled={busy}>
       {busy ? ary.loading : expired ? t.new : t.join}<ArrowLeft size={20} aria-hidden />
     </button>
+    <LegalLinks />
   </main>;
 }

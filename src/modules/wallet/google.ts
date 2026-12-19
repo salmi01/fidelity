@@ -1,0 +1,103 @@
+import { createPrivateKey, sign, type KeyObject } from "node:crypto";
+import { z } from "zod";
+import { ary } from "../../i18n/ary";
+import { points } from "../../i18n/format";
+import { type WalletCard, type WalletProvider, WalletError } from "./provider";
+
+const tokenEndpoint = "https://oauth2.googleapis.com/token";
+const api = "https://walletobjects.googleapis.com/walletobjects/v1/";
+const scope = "https://www.googleapis.com/auth/wallet_object.issuer";
+const credentials = z.object({
+  type: z.literal("service_account"),
+  client_email: z.email().endsWith(".iam.gserviceaccount.com"),
+  private_key: z.string().min(1),
+});
+
+type Config = { issuer: string; logo: string; origin: string; email: string; key: KeyObject };
+
+export function googleConfig(env: Readonly<Record<string, string | undefined>>): Config | null {
+  if (env.GOOGLE_WALLET_ENABLED !== "true") return null;
+  try {
+    const issuer = z.string().regex(/^\d{1,30}$/).parse(env.GOOGLE_WALLET_ISSUER_ID);
+    const logo = new URL(env.GOOGLE_WALLET_LOGO_URL ?? "");
+    if (logo.protocol !== "https:" || logo.username || logo.password || logo.search || logo.hash) throw new Error();
+    const origin = new URL(env.APP_ORIGIN ?? "").host;
+    const account = credentials.parse(JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON ?? ""));
+    const key = createPrivateKey(account.private_key);
+    if (key.asymmetricKeyType !== "rsa" || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) throw new Error();
+    return { issuer, origin, logo: logo.href, email: account.client_email, key };
+  } catch {
+    throw new Error("Configuration Google Wallet invalide. Vérifier l’émetteur, le logo HTTPS et le compte de service.");
+  }
+}
+
+const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+export class GoogleWallet implements WalletProvider {
+  constructor(private readonly config: Config, private readonly http: typeof fetch = fetch) {}
+
+  get issuer() { return this.config.issuer; }
+
+  private jwt(claims: object) {
+    const iat = Math.floor(Date.now() / 1000);
+    const input = encode({ alg: "RS256", typ: "JWT" }) + "." +
+      encode({ iss: this.config.email, iat, exp: iat + 600, ...claims });
+    return input + "." + sign("RSA-SHA256", Buffer.from(input), this.config.key).toString("base64url");
+  }
+
+  createSaveLink(id: string) {
+    const jwt = this.jwt({ aud: "google", typ: "savetowallet", origins: [this.config.origin],
+      payload: { loyaltyObjects: [{ id }] } });
+    return "https://pay.google.com/gp/v/save/" + jwt;
+  }
+
+  private async authorize(signal: AbortSignal) {
+    const assertion = this.jwt({ aud: tokenEndpoint, scope });
+    const response = await this.http(tokenEndpoint, {
+      method: "POST", signal, redirect: "error", cache: "no-store",
+      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+    });
+    if (!response.ok) throw new WalletError("AUTH");
+    const token = z.object({ access_token: z.string().min(1) }).safeParse(await response.json());
+    if (!token.success) throw new WalletError("AUTH");
+    return async (path: string, method: "POST" | "PATCH", body: object, accepted?: number) => {
+      const result = await this.http(api + path, {
+        method, signal, redirect: "error", cache: "no-store", body: JSON.stringify(body),
+        headers: { Authorization: "Bearer " + token.data.access_token, "Content-Type": "application/json" },
+      });
+      await result.body?.cancel();
+      if (result.ok) return true;
+      if (result.status === accepted) return false;
+      if ([401, 403].includes(result.status)) throw new WalletError("AUTH");
+      throw new WalletError(result.status >= 500 || result.status === 429 ? "REMOTE" : "INVALID");
+    };
+  }
+
+  async syncCard(card: WalletCard, qr: string, signal: AbortSignal) {
+    const send = await this.authorize(signal);
+    const id = card.externalId;
+    const classId = this.issuer + ".dima_program_" + card.programId;
+    const fields = {
+      loyaltyPoints: { label: ary.wallet.label, balance: { int: card.balance } },
+      barcode: { type: "QR_CODE", value: qr },
+      hexBackgroundColor: card.color,
+      textModulesData: [{ id: "reward", header: card.title,
+        body: ary.wallet.rule(points(card.threshold), card.rewardLabel) }],
+    };
+    const path = "loyaltyObject/" + id;
+    // PATCH absolu. Sur un rejeu après perte de réponse, réutiliser l'objet existant.
+    if (await send(path, "PATCH", fields, 404)) return;
+    await send("loyaltyClass", "POST", {
+      id: classId, issuerName: card.merchantName, programName: card.title,
+      programLogo: { sourceUri: { uri: this.config.logo } },
+      reviewStatus: "UNDER_REVIEW", hexBackgroundColor: card.color,
+    }, 409);
+    const created = await send("loyaltyObject", "POST", { id, classId, state: "ACTIVE", ...fields }, 409);
+    if (!created) await send(path, "PATCH", fields);
+  }
+
+  async deactivate(id: string, signal: AbortSignal) {
+    const send = await this.authorize(signal);
+    await send("loyaltyObject/" + id, "PATCH", { state: "INACTIVE" }, 404);
+  }
+}

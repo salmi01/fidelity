@@ -20,6 +20,6 @@ export function AccountId({ id }: { id: string }) {
     <label htmlFor="user-id">{ary.accountId}</label>
     <input ref={field} id="user-id" dir="ltr" value={id} readOnly onFocus={(e) => e.target.select()} />
     <button type="button" className="flat" onClick={copy}><Copy size={16} aria-hidden />{ary.copyId}</button>
-    {message && <p role="status">{message}</p>}
+    {message && <p role="status" className={message === ary.idManual ? "warning" : undefined}>{message}</p>}
   </section>;
 }

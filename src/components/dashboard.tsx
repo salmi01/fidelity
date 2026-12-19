@@ -96,7 +96,7 @@ export function Dashboard({ shop, initial, log }: Props) {
     </div>
     {notice && <p role="status">{notice}</p>}
     {error && !target && <p role="alert">{error}</p>}
-    {busy && !target && <p role="status">{ary.loading}</p>}
+    {busy && !target && <p aria-live="polite">{ary.loading}</p>}
     {!list.items.length && <p className="report-empty">{issued ? t.noCards : t.empty}</p>}
     {list.items.map(row => {
       const id = row.cardId;
@@ -121,7 +121,7 @@ export function Dashboard({ shop, initial, log }: Props) {
         block(target, String(new FormData(e.currentTarget).get("reason")));
       }}>
         <h2>{t.block} <bdi dir="ltr">•••• {target.suffix}</bdi></h2>
-        <p>{t.warning}</p>
+        <p className="warning">{t.warning}</p>
         <label htmlFor="block-reason">{t.reason}</label>
         <input id="block-reason" name="reason" dir="auto" maxLength={200} autoComplete="off" />
         {error && <p role="alert">{error}</p>}

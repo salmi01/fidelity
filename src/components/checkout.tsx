@@ -157,7 +157,7 @@ function Register({ shop, actor, timezone }: Props) {
         <strong>{t.confirm(points(card.threshold))}</strong>
         <button className="btn primary" onClick={() => submit({ kind: "REDEEM", cardId, expectedVersion })}>{t.yes}</button>
       </> : confirm === "earn" ? <>
-        <strong>{t.recent}</strong>
+        <strong className="warning">{t.recent}</strong>
         <button className="btn primary" onClick={earn}>{t.again}</button>
       </> : <form noValidate onSubmit={event => {
         event.preventDefault();
