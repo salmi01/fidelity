@@ -1,4 +1,5 @@
 import Link from "next/link";
+import "@fontsource/tajawal/arabic-400.css";
 import { ArrowDownLeft, ArrowLeft, CheckCheck, Coffee, Plus, Sandwich, ScanLine, Scissors, Smartphone } from "lucide-react";
 import { Demo } from "@/components/demo";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
@@ -32,7 +33,6 @@ export default function Home() {
           <Demo />
         </section>
       </div>
-      <div className="awning-strip" />
       <section className="frame journey" id="how">
         <h2>{site.how}</h2>
         <ol>{site.steps.map(([title, text], i) => {

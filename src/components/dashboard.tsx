@@ -71,7 +71,7 @@ export function Dashboard({ shop, initial, log }: Props) {
     after: report.issued.after,
     items: report.issued.items.map(row => ({ ...row, cardId: row.id, kind: "ISSUED" as const })),
   } : activity;
-  return <section className="sheet management dashboard" aria-label={t.title}>
+  return <section className="management dashboard" aria-label={t.title}>
     <div className="manage-bar">
       <h2>{t.title}</h2>
       <Link className="btn team-link" href={"/app/" + shop + "/team"}><Users aria-hidden size={20} />{ary.team.title}</Link>

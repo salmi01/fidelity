@@ -1,5 +1,5 @@
 import { sign } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { PNG } from "pngjs";
 import jsQR from "jsqr";
 import { expect, test, type Page } from "@playwright/test";
@@ -181,12 +181,16 @@ test("configuration, affiche, deux commerces, récupération et session limitée
   expect(decode(await page.locator(".poster canvas").screenshot())).toBe(url);
   const file = page.waitForEvent("download");
   await page.getByRole("button", { name: ary.poster.download }).click();
-  expect(decode(readFileSync(await (await file).path()))).toBe(url);
+  const poster = readFileSync(await (await file).path());
+  expect(decode(poster)).toBe(url);
+  writeFileSync(".qa/brand/poster-download.png", poster);
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".poster")).toBeVisible();
   await expect(page.locator(".settings")).toBeHidden();
   await page.setViewportSize({ width: 794, height: 1123 });
   await expect(page.locator(".poster img")).toHaveAttribute("alt", "Cliyan");
+  await expect(page.locator(".poster img")).toHaveAttribute("src", "/brand/green.webp");
+  await expect(page.locator(".poster > strong bdi")).toHaveCSS("direction", "ltr");
   await page.screenshot({ path: ".qa/brand/poster.png", fullPage: true });
   await page.emulateMedia({ media: "screen" });
   await page.setViewportSize({ width: 1350, height: 940 });
@@ -391,6 +395,22 @@ test("équipe, invitation privée, révocation immédiate et blocage sur mobile"
   await expect(page.getByText(d.title)).toBeVisible();
   await mobile(page);
   await page.screenshot({ path: ".qa/dashboard.png", fullPage: true });
+  for (const width of [360, 390, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 844 });
+    await mobile(page);
+    await expect(page.locator(".badge.live")).toHaveText(ary.program.active);
+    await expect(page.getByRole("link", { name: ary.scan.title })).toBeInViewport();
+    await expect(page.getByLabel(d.day)).toBeVisible();
+    await expect(page.getByLabel(d.day)).toBeEnabled();
+    await expect(page.getByRole("button", { name: d.update })).toBeEnabled();
+    await expect(page.locator(".metrics > div")).toHaveCount(3);
+    await expect(page.locator(".metrics > div").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(page.locator(".metrics > div").last()).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("h1 bdi")).toHaveText(a.name);
+    await expect(page.locator(".header .wordmark")).toHaveAttribute("src", "/brand/green.webp");
+    await page.screenshot({ path: ".qa/brand/dashboard-" + width + ".png" });
+  }
+  await page.setViewportSize({ width: 320, height: 840 });
   await page.getByRole("link", { name: t.title }).click();
   await page.getByRole("button", { name: t.create }).click();
   const url = await page.locator("#invitation").inputValue();

@@ -11,7 +11,7 @@ async function checkWidth(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
-for (const width of [320, 390, 768, 1440]) {
+for (const width of [320, 360, 390, 768, 1440]) {
   test("site public et démo locale à " + width, async ({ page, context }) => {
     const unexpected: string[] = [];
     page.on("request", request => {
@@ -36,13 +36,30 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
       for (const region of ["header", "footer"]) {
-        await expect(page.locator(region + " .brand img")).toHaveAttribute("src", "/brand/cliyan-logo-inverse.svg");
+        await expect(page.locator(region + " .brand img")).toHaveAttribute("src", "/brand/cream.webp");
         await expect(page.locator(region)).not.toContainText("ديما");
       }
       for (const path of routes) await expect(page.locator('footer a[href="' + path + '"]').first()).toBeVisible();
       for (const path of ["/sign-in", "/sign-up"]) await expect(page.locator('header a[href="' + path + '"]')).toBeVisible();
       await checkWidth(page);
-      if (path === "/") await expect(page.locator(".device button")).toBeEnabled();
+      if (path === "/") {
+        await expect(page.locator(".device button")).toBeEnabled();
+        await expect(page.locator(".device .wordmark")).toHaveAttribute("src", "/brand/green.webp");
+        await expect(page.locator(".pitch h1")).toHaveCSS("font-family", /Noto Sans Arabic/);
+        const paragraph = page.locator(".pitch p");
+        await expect(paragraph).toHaveCSS("font-family", /^"?Tajawal/);
+        await expect(paragraph).toHaveCSS("font-weight", "400");
+        expect(await paragraph.evaluate(el => Array.from(document.fonts).some(font =>
+          font.family.includes("Tajawal") && font.weight === "400" && font.status === "loaded") &&
+          document.fonts.check("400 18px Tajawal", el.textContent))).toBe(true);
+        if (width === 1440) {
+          expect(await paragraph.evaluate(el => Math.round(el.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(el).lineHeight)))).toBe(3);
+        }
+      }
+      expect(await page.locator("img.wordmark").evaluateAll(images =>
+        images.every(image => image instanceof HTMLImageElement && image.naturalWidth === 788 && image.naturalHeight === 307)
+      )).toBe(true);
       const capture = (label: string) => page.screenshot({ path: ".qa/brand/" + label + "-" + width + ".png", fullPage: true });
       await capture(path.slice(1) || "home");
       if (path === "/contact") {
@@ -71,6 +88,7 @@ for (const width of [320, 390, 768, 1440]) {
       await page.keyboard.press("Tab");
       const button = page.locator(".device button");
       await expect(button).toBeFocused();
+      await expect(button).toHaveCSS("outline-style", "solid");
       for (const count of [8, 9, 10]) {
         await page.keyboard.press("Enter");
         await expect(meter).toHaveAttribute("aria-valuenow", String(count));

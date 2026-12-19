@@ -6,7 +6,7 @@ Le dépôt contient le [cahier des charges](CODEX_MVP_FIDELITE.md) et le [bilan 
 
 ## Site commercial Cliyan
 
-[Identité visuelle](docs/brand/README.md) · [Objectif](docs/CODEX_GOAL_CLIYAN.md) · [Vérifications avant lancement](docs/launch-checklist.md)
+[Identité visuelle](docs/brand/README.md) · [Identité V2](docs/GOAL_CLIYAN_V2.md) · [Objectif initial](docs/CODEX_GOAL_CLIYAN.md) · [Vérifications avant lancement](docs/launch-checklist.md)
 
 Dans l’installation locale configurée, lancer `npm run dev` avec Node 22. Le script predev vérifie PostgreSQL local, voir plus bas. Garder `APP_ORIGIN=http://localhost:3000` et `GOOGLE_WALLET_ENABLED=false`. Aucun nouveau secret, service, changement DNS ou migration nécessaire pour la refonte. Les quatre pages sont prérendues. Le serveur vérifie toujours sa configuration existante au démarrage.
 

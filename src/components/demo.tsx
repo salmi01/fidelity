@@ -38,13 +38,5 @@ export function Demo() {
         {interactive ? <><Action aria-hidden size={21} />{won ? t.reset : t.add}</> : t.offline}
       </button>
     </div>
-    <span className="coin" dir="ltr" aria-hidden>{won ? <Gift /> : "+1"}</span>
-    <svg aria-hidden className="rays" viewBox="0 0 120 125" fill="none">
-      <path d="M19 64Q5 38 8 4M44 71Q57 39 81 28M57 96Q90 81 115 89" stroke="currentColor" strokeWidth="9" strokeLinecap="round" />
-    </svg>
-    <svg aria-hidden className="orbit" viewBox="0 0 220 132" fill="none">
-      <path d="M1 112C141 147 195 17 122 24S114 186 213 7" stroke="currentColor" strokeWidth="4" strokeDasharray="9 12" strokeLinecap="round" />
-      <path d="M183 11L214 5L215 38" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   </div>;
 }

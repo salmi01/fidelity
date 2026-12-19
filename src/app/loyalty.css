@@ -1,28 +1,31 @@
 /* Espace commerçant */
 .account-id { padding-block-start: 18px; border-block-start: 1px solid var(--border); }
 .account-id input { font: 1rem/1.4 monospace; margin-block: 8px; }
-.workspace { max-inline-size: 1120px; padding-block: 36px 70px; }
+.workspace { max-inline-size: 1120px; padding-block: 8px 70px; }
 .workspace h2, .customer h2 { margin: 0; font-size: 1.28rem; line-height: 1.7; }
-.shop-heading, .shop-heading > div, .card-tools, .pass-heading, .pass-numbers,
+.shop-heading, .shop-name, .card-tools, .pass-heading, .pass-numbers,
 .pass-gift, .actions, .flat, .count-input, .color-options, .stage > h2, .fixed, .private summary {
   display: flex; align-items: center; gap: 12px;
 }
 .workspace svg:not(.rosette), .customer svg { flex-shrink: 0; }
 .workspace .back { inline-size: fit-content; }
-.shop-heading { justify-content: space-between; margin-block: 12px 25px; flex-wrap: wrap; }
-.shop-heading h1 { overflow-wrap: anywhere; }
-.shop-heading > div { max-inline-size: 100%; }
-.badge { background: #f4ebd1; color: #795116; padding: 5px 16px; font-size: .9rem; border-radius: 100px; font-weight: 700; }
-.badge.live, .earned { color: #125545; background: #dff9ed; }
+.shop-heading { justify-content: space-between; margin-block: 5px 16px; flex-wrap: wrap; }
+.shop-name { min-inline-size: 0; flex-wrap: wrap; gap: 6px 12px; }
+.shop-name h1 { min-inline-size: 0; overflow-wrap: anywhere; }
+.shop-name .badge { flex: none; }
+.badge.live::before { content: ""; display: inline-block; background: currentColor; border-radius: 50%;
+  inline-size: 7px; block-size: 7px; margin-inline-end: 7px; vertical-align: middle; }
+.badge { background: var(--pale-yellow); color: var(--warning); padding: 4px 12px; font-size: .9rem; border-radius: 100px; font-weight: 700; }
+.badge.live, .earned { color: var(--ink); background: var(--mint); }
 .studio { display: grid; grid-template-columns: 1.15fr 1fr; gap: 32px; align-items: start; }
 .studio > *, .studio-tools > *, .settings fieldset, .settings input { min-inline-size: 0; }
 .studio-tools { display: grid; gap: 24px; }
-.sheet { background: white; border: 1px solid var(--border); border-radius: 26px; padding: clamp(20px, 3vw, 34px); color: var(--ink); box-shadow: 0 5px 0 #003f360a; }
+.sheet { background: var(--card); border: 1px solid var(--border); border-radius: 26px; padding: clamp(20px, 3vw, 34px); color: var(--ink); box-shadow: 0 5px 0 color-mix(in srgb, var(--ink) 4%, transparent); }
 .settings, .poster-section { display: grid; gap: 20px; }
 .settings fieldset { margin: 0; padding: 0; border: 0; }
 .settings label:not(.custom-color), .settings legend { display: block; margin-block-end: 9px; font-weight: 680; }
 .settings input:disabled { background: var(--soft); opacity: 1; color: var(--muted); border-color: var(--border); }
-.settings input { border-color: #708c80; }
+.settings input { border-color: var(--field-border); }
 .color-options { flex-wrap: wrap; gap: 10px; }
 .settings .color-options, .count-input { margin-block: 18px; }
 .color-options button, .custom-color {
@@ -32,7 +35,7 @@
 .color-options bdi { font: 600 .9rem/1.6 monospace; }
 .custom-color { position: relative; border: 1px dashed var(--muted); color: var(--ink); }
 .custom-color input { position: absolute; inset: 0; padding: 0; min-block-size: 0; block-size: 100%; opacity: 0; cursor: pointer; }
-.custom-color:focus-within { outline: 3px solid #b05400; outline-offset: 3px; }
+.custom-color:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
 .count-input { margin-block-start: 0; }
 .count-input input { inline-size: 115px; text-align: center; font-weight: 750; }
 .fixed, .local-note { background: var(--paper); border-radius: 15px; padding: 12px 16px; }
@@ -56,7 +59,7 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 .pass {
   inline-size: min(100%, 390px); min-inline-size: 0; position: relative;
   border-radius: 27px; overflow: hidden; overflow-wrap: anywhere; isolation: isolate;
-  background: white; text-align: start; box-shadow: 0 22px 36px -18px #23104540, 0 4px 12px #2417400b, 0 0 0 1px #2010330d;
+  background: var(--card); text-align: start; box-shadow: 0 22px 36px -18px #23104540, 0 4px 12px #2417400b, 0 0 0 1px #2010330d;
 }
 .pass-face {
   position: relative; isolation: isolate; overflow: hidden;
@@ -95,7 +98,7 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 .remaining { font-weight: 650; color: var(--ink); font-size: .96rem; }
 .earned { border-radius: 16px; margin-block-end: 12px; padding: 9px 14px; }
 .earned p { color: inherit; font-size: .95rem; }
-.personal { position: relative; inline-size: min(216px, 100%); display: block; line-height: 0; background: white; color: var(--ink); }
+.personal { position: relative; inline-size: min(216px, 100%); display: block; line-height: 0; background: var(--card); color: var(--ink); }
 .personal > svg:first-child, .present > svg { inline-size: 100%; block-size: auto; display: block; }
 .personal > svg:last-child { position: absolute; inset-inline-end: -3px; inset-block-end: 1px; color: var(--ink); }
 .manual { font: 700 1.05rem/1.6 ui-monospace, monospace; margin-block-start: 4px; color: var(--ink); }
@@ -128,7 +131,7 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 .poster > * { min-inline-size: 0; max-inline-size: 100%; }
 .poster strong { font-size: 1.3rem; display: block; }
 .poster canvas { inline-size: min(230px, 100%) !important; block-size: auto !important; aspect-ratio: 1; }
-.poster .wordmark { inline-size: 112px; }
+.poster .wordmark { inline-size: 88px; }
 @media (max-width: 900px) {
   .studio { grid-template-columns: minmax(0,1fr); gap: 22px; }
   .workspace { max-inline-size: 580px; }
@@ -152,11 +155,17 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
   .card-tools { gap: 4px; }
   .card-tools .flat { font-size: .9rem; }
 }
-.workspace .scan-link { inline-size: fit-content; margin-block: 16px 24px; }
+@media (max-width: 650px) {
+  .workspace { padding-block-start: 2px; }
+  .shop-heading { gap: 12px; margin-block: 0 14px; }
+  .shop-name { gap: 4px 10px; }
+  .shop-name h1 { font-size: 1.4rem; }
+  .shop-heading .scan-link { inline-size: 100%; min-block-size: 50px; padding-inline: 10px; }
+}
 @media print {
   .workspace .scan-link { display: none; }
   @page { size: A4 portrait; margin: 12mm; }
-  body:has(.poster) { background: white; }
+  body:has(.poster) { background: var(--card); }
   body:has(.poster) header, .workspace:has(.poster) :is(.back,.shop-heading,.settings,.stage,.details),
   .poster-section > :not(.poster) { display: none; }
   .workspace, .studio, .studio-tools, .poster-section { display: block; padding: 0; margin: 0; border: 0;

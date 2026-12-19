@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ScanLine } from "lucide-react";
-
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, Eye, LockKeyhole, Palette, Save, Store } from "lucide-react";
+import { ArrowLeft, Check, Eye, LockKeyhole, Palette, Save, ScanLine } from "lucide-react";
 import { ary, apiMessage } from "@/i18n/ary";
 import { points } from "@/i18n/format";
 import { programFields, type Program } from "@/modules/programs/input";
@@ -82,12 +80,14 @@ export function ProgramEditor({ merchant, program, origin, children }: Props) {
 
   return <>
     <div className="shop-heading">
-      <div><Store size={25} aria-hidden /><h1><bdi dir="auto">{merchant.name}</bdi></h1></div>
-      <span className={active ? "badge live" : "badge"}>{active ? t.active : t.draft}</span>
+      <div className="shop-name">
+        <h1><bdi dir="auto">{merchant.name}</bdi></h1>
+        <span className={active ? "badge live" : "badge"}>{active ? t.active : t.draft}</span>
+      </div>
+      {active && <Link className="btn primary scan-link" href={"/app/" + merchant.id + "/scan"}>
+        <ScanLine aria-hidden />{ary.scan.title}
+      </Link>}
     </div>
-    {active && <Link className="btn primary scan-link" href={"/app/" + merchant.id + "/scan"}>
-      <ScanLine aria-hidden />{ary.scan.title}
-    </Link>}
     {children}
     {!owner && !active ? <p>{t.waiting}</p> :
       <div className="studio">

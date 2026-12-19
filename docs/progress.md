@@ -1,3 +1,16 @@
+# Cliyan V2 · Lisibilité et tableau de bord
+
+Recette locale du 19 décembre 2026, à partir de la révision `9d2d822`. Le [brief V2](GOAL_CLIYAN_V2.md) remplace les consignes visuelles initiales. Le [guide de marque](brand/README.md) décrit les sources PNG transparentes, les WebP livrés et la génération des icônes.
+
+- Comparaison des graisses 400 et 500 de Tajawal sur mobile. Chrome utilise Tajawal Regular pour le descriptif, avec Noto Sans Arabic en repli, et Noto Sans Arabic Black pour le titre. Seule la graisse 400 de Tajawal figure dans le build. Le paragraphe tient sur trois lignes à 360, 390 et 1440 px avec des corps respectifs de 17, 18 et 22 px et un interligne de 1,65. Le retour à la ligne est automatique.
+- Sur les captures de 360 et 390 px, les statistiques du commerce fictif remontent de 488 à 335 px. Le statut se lit à côté du nom. Le scan, la date et les trois indicateurs restent visibles. Les couleurs des programmes et les marges des QR sont conservées.
+- Contrastes calculés sur les couleurs de référence, crème sur vert 11,60 pour 1, vert sur jaune 6,86 pour 1, texte secondaire sur crème 5,56 pour 1 et bordure de champ sur blanc 4,33 pour 1. Vérifications ciblées du focus, des noms mixtes et des icônes à 16 et 32 px.
+- Revue avant/après dans `.qa/v2/index.html`. Captures complètes sous `.qa/v2/before/` et `.qa/v2/after/`. Comparaisons côte à côte `compare-home-*.png`, `compare-dashboard-*.png` et `compare-reward-*.png`. Le dossier local de recette est ignoré par Git.
+
+Les commandes `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` et `pnpm test:local` ont réussi. 25 tests unitaires, 12 tests PostgreSQL, 19 parcours Playwright et un parcours Wallet simulé. La recette décode le QR visible et celui du PNG téléchargé. Le nom mixte de l’affiche exportée reprend maintenant le sens de lecture de l’aperçu imprimé.
+
+Les vérifications utilisent des dimensions de navigateur émulées dans Chrome, deux commerces fictifs et un cluster PostgreSQL temporaire. Aucun téléphone physique, tirage papier, fournisseur réel, changement d’environnement ni déploiement.
+
 # Cliyan · Identité et site commercial
 
 Recette locale du 18 décembre 2026 sur la branche de travail `master`. Les travaux du lot 5 présents dans le répertoire sont conservés. Les anciennes mentions de marque dans les comptes rendus ci-dessous sont historiques.

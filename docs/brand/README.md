@@ -2,32 +2,40 @@
 
 Signature à garder telle quelle en RTL **كليان اليوم، كليان ديما**. Ici, ديما veut dire « toujours ».
 
-## Utilisation
+## Identité V2
 
-Les [maquettes de référence](references/) restent dans la documentation. Le code source des courbes de Bézier et des exports est dans [scripts/brand.mjs](../../scripts/brand.mjs). Depuis la racine avec les dépendances installées, `node scripts/brand.mjs` régénère [public/brand](../../public/brand/) avec Sharp fourni par Next. Les couleurs sont des aplats sRGB. Les contours ont été redessinés à la main, de légères différences de courbure et de lissage subsistent par rapport au PNG. Les variations de lumière de la planche photographique ne font pas partie du logo.
+La [fiche V2](../GOAL_CLIYAN_V2.md) remplace les anciennes consignes graphiques. Sources originales dans [references](references/) sous les noms `LOGO CLIYAN GREEN - WBG.png` et `LOGO CLIYAN CREEM - WBG.png`. Ces deux PNG de 3940 × 1535 px ont un canal alpha avec des zones entièrement transparentes. Les autres images de référence documentent la première version.
 
-| Rôle | Valeur | Emploi |
+Depuis la racine avec les dépendances installées, `node scripts/brand.mjs` régénère [public/brand](../../public/brand/) avec Sharp fourni par Next. Le [script](../../scripts/brand.mjs) réduit les sources au cinquième, puis encode chaque logo en WebP sans perte. Le lettrage, l’étoile au-dessus du i et les nuances des PNG sont conservés. Seule l’étoile utilisée indépendamment du mot a été redessinée en tracés SVG pour les petites tailles.
+
+| Fond et usage | Composant | Fichier |
 | --- | --- | --- |
-| Vert profond, `--ink` | `#003F36` | Titres, texte, fonds foncés et étoile |
-| Safran, `--action` | `#FFCA38` | Store, point du i, action sur vert et jauge de la démo |
-| Menthe, `--mint` | `#BDEBCB` | Surfaces secondaires et fond de frise |
-| Crème, `--paper` | `#FFF8E9` | Fond principal et lettres inversées |
+| Clair, en-tête privé, téléphone et affiche | `<Brand />` | `green.webp`, 788 × 307 |
+| Vert, en-tête public et pied de page | `<Brand variant="dark" />` | `cream.webp`, 788 × 307 |
+| Chargement | `<Brand variant="compact" />` | `star.svg`, largeur affichée de 36 px |
 
-Noto Sans Arabic Variable est chargée localement via Fontsource. Pas de police dans les SVG. Conserver la lecture LTR du bloc latin et la position du symbole à gauche. Garder autour du logo au moins le diamètre du point du i. Ne pas recolorer le fond des cartes des commerces.
+Le composant [Brand](../../src/components/brand.tsx) maintient le sens latin et le nom alternatif Cliyan. Garder toute la hauteur, de l’étoile à la descente du y. La largeur du logo complet descend à 76 px dans le petit en-tête. L’affiche utilise la même version verte avec les proportions d’origine sous la zone du QR. Les cartes gardent les couleurs des commerces.
 
-| Exemple JSX | Fichier | Minimum à l’écran |
+Le favicon `favicon.svg` montre une étoile jaune sur un carré vert arrondi. Les icônes PNG de 180, 192 et 512 px conservent un fond plein pour le recadrage. Le visuel `social.png` mesure 1200 × 630 px.
+
+## Couleurs et lecture
+
+La palette de l’interface est définie dans [globals.css](../../src/app/globals.css). L’export de l’affiche et le script de marque lisent ces mêmes variables.
+
+| Variable | Valeur | Usage |
 | --- | --- | --- |
-| Sur crème, `<Brand />` | cliyan-logo.svg | 94 px de large, viser 112 px ou plus |
-| Sur vert, `<Brand variant="dark" />` | cliyan-logo-inverse.svg | 94 px de large |
-| Sur vert ou crème, `<Brand variant="compact" />` | cliyan-mark.svg | 32 px de large |
-| Sur safran | cliyan-mark-mono.svg, étoile évidée | 32 px de large |
-| Transition sur menthe | cliyan-pattern.svg | Tuile de 70 × 44 px, répétable |
+| `--ink` | `#0E3E2E` | Texte, fonds verts et texte sur jaune |
+| `--ink-hover` | `#092B20` | Survol des boutons verts |
+| `--action` | `#F7BA01` | Appels à l’action sur vert et progression |
+| `--paper` | `#FCFBF6` | Fond crème et lecture sur vert |
+| `--card` | `#FFFFFF` | Cartes et champs |
+| `--mint` | `#E8F5EE` | Accent des cartes et visites |
+| `--pale-yellow` | `#FFF5D6` | Accent des cadeaux et avertissements |
+| `--border` | `#DFE7E2` | Séparateurs et contours décoratifs |
+| `--field-border` | `#667F74` | Champs et filtre de date |
+| `--muted` | `#536B61` | Texte secondaire sur fond clair |
 
-Le composant [Brand](../../src/components/brand.tsx) porte le nom alternatif Cliyan. Le lien englobant donne un seul nom accessible avec la destination. Sur les affiches, la signature graphique reste sous le contenu du commerce et à distance de la zone blanche du QR.
-
-- `cliyan-logo.png` est transparent, 2033 × 484. `social.png` est le visuel 1200 × 630.
-- `favicon.svg` est simplifié et cadré pour 16 et 32 px. `apple-touch-icon.png` mesure 180 px, `icon-192.png` et `icon-512.png` ont un fond uni et des marges pour le recadrage.
-- Le pictogramme de la démo est décoratif. Les QR fonctionnels restent produits uniquement par les parcours métier. Aucun service worker ajouté.
+Seul le descriptif sous le H1 de l’accueil utilise Tajawal Regular 400. Le sous-ensemble arabe de Fontsource est chargé localement. Noto Sans Arabic Variable reste la police de repli, celle du titre et celle du reste du site. Les lignes sont équilibrées par le navigateur sans retour manuel dans le texte.
 
 ## Compatibilité
 
