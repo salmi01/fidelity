@@ -15,7 +15,7 @@ const env = {
 const card: WalletCard = {
   cardId: "abc", programId: "def", merchantId: "ghi", merchantName: "Café النخيل", title: "كارط",
   color: "#006555", rewardLabel: "قهوة", qrVersion: 1, version: 9, threshold: 10, balance: 8,
-  externalId: "123.dima_card_abc", pending: true,
+  externalId: "123.dima_card_abc", pending: true, lookupCode: "ABCD2345EFGH6782",
 };
 
 function decode(value: string) {
@@ -43,7 +43,7 @@ it("ignore les clés si désactivé, valide la configuration avant tout réseau"
 
 it("signe les JWT, réutilise la classe et l'objet et synchronise un solde absolu", async () => {
   const calls: { url: string; method: string; body: Record<string, unknown> }[] = [];
-  const statuses = [404, 409, 409, 200, 200, 200];
+  const statuses = [404, 409, 200, 409, 200, 200, 200];
   const http: typeof fetch = async (url, options) => {
     expect(options?.signal).toBeDefined();
     if (url === "https://oauth2.googleapis.com/token") {
@@ -57,18 +57,20 @@ it("signe les JWT, réutilise la classe et l'objet et synchronise un solde absol
   const google = new GoogleWallet(googleConfig(env)!, http);
   const signal = AbortSignal.timeout(5000);
   await google.syncCard(card, "qr-test", signal);
-  expect(calls[1]?.body).toMatchObject({ id: "123.dima_program_def", programName: card.title });
-  expect(calls[2]?.body).toMatchObject({ id: card.externalId, classId: "123.dima_program_def",
-    hexBackgroundColor: "#0E3E2E",
-    heroImage: { sourceUri: { uri: "https://loyalty.example.org/brand/aurora.png" } },
-    barcode: { type: "QR_CODE", value: "qr-test", alternateText: card.rewardLabel }, loyaltyPoints: { balance: { int: 8 } } });
+  expect(calls[1]?.body).toMatchObject({ id: "123.dima_program_def", programName: card.rewardLabel });
+  expect(calls[2]).toMatchObject({ method: "PATCH", url: expect.stringMatching(/loyaltyClass\/123\.dima_program_def$/),
+    body: { hexBackgroundColor: "#0E3E2E", heroImage: calls[1]?.body.heroImage } });
+  expect(calls[3]?.body).not.toHaveProperty("hexBackgroundColor");
+  expect(calls[3]?.body).toMatchObject({ id: card.externalId, classId: "123.dima_program_def",
+    heroImage: { sourceUri: { uri: "https://loyalty.example.org/brand/progress/80.png" } },
+    barcode: { type: "QR_CODE", value: "qr-test", alternateText: card.lookupCode }, loyaltyPoints: { balance: { string: "8 / 10" } } });
   const link = google.createSaveLink(card.externalId);
   expect(link.length).toBeLessThan(1800);
   const claims = decode(link.split("/").at(-1)!);
   expect(claims).toMatchObject({ aud: "google", typ: "savetowallet", origins: ["loyalty.example.org"] });
   expect(claims.payload).toEqual({ loyaltyObjects: [{ id: card.externalId }] });
   await google.syncCard({ ...card, balance: 0 }, "new-qr", signal);
-  expect(calls[4]).toMatchObject({ method: "PATCH", body: { loyaltyPoints: { balance: { int: 0 } } } });
+  expect(calls[5]).toMatchObject({ method: "PATCH", body: { loyaltyPoints: { balance: { string: "0 / 10" } } } });
   await google.deactivate(card.externalId, signal);
-  expect(calls[5]).toMatchObject({ method: "PATCH", body: { state: "INACTIVE" } });
+  expect(calls[6]).toMatchObject({ method: "PATCH", body: { state: "INACTIVE" } });
 });

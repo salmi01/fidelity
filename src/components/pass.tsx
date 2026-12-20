@@ -39,7 +39,7 @@ export function Pass({ fields, merchantName, card, preview, children }: Props) {
       <div className="pass-heading" dir="ltr">
         <Store size={23} aria-hidden /><bdi dir="auto">{merchantName}</bdi>
       </div>
-      <h2><bdi dir="auto">{fields.title}</bdi></h2>
+      {preview && <h2><bdi dir="auto">{fields.title}</bdi></h2>}
       <div className="pass-gift"><bdi dir="auto">{fields.rewardLabel}</bdi></div>
       {gifts > 0 && <div className="earned"><strong>{t.available}</strong>
         <p>{t.gifts} <bdi dir="ltr">{number.format(gifts)}</bdi></p>
@@ -54,7 +54,7 @@ export function Pass({ fields, merchantName, card, preview, children }: Props) {
           : <div style={{ inlineSize: (100 * current / fields.threshold) + "%" }} />}
       </div>
       <div className="pass-numbers">
-        <strong>{card && card.balance > 0 ? points(card.balance) : t.balance}</strong>
+        <strong>{t.balance}</strong>
         <bdi dir="ltr">{number.format(current)}/{number.format(fields.threshold)}</bdi>
       </div>
     </div>

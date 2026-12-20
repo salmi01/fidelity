@@ -236,11 +236,14 @@ it("isole Wallet, résiste aux pannes et converge vers le dernier solde avant d�
   const id = wallet.issuer + ".dima_card_" + cardId;
   expect(wallet.objects.get(id)).toMatchObject({ balance: 1, qr: (await webCard(db, cardId, session, key)).qr });
   expect(await status()).toMatchObject({ targetVersion: 2, attempts: 0 });
+  const walletQr = wallet.objects.get(id)!.qr;
+  expect(await scan(db, a.owner, shop.id, { qr: walletQr }, [key])).toMatchObject({ cardId, balance: 2 });
   wallet.fail = true;
   expect(await sync()).toMatchObject({ RETRY: 1 });
   expect(await sync()).toMatchObject({ jobs: 0 });
   const gift = await operate(db, a.owner, shop.id, crypto.randomUUID(), { kind: "REDEEM", cardId, expectedVersion: 2 });
   expect(gift.balanceAfter).toBe(0);
+  expect(await scan(db, a.owner, shop.id, { qr: walletQr }, [key])).toMatchObject({ cardId, balance: 0 });
   await operate(db, a.owner, shop.id, crypto.randomUUID(),
     { kind: "REVERSE", operationId: gift.operationId, expectedVersion: 3, reason: "خطأ" });
   await earn(4);

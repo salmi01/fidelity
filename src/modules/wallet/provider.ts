@@ -2,7 +2,7 @@ export type WalletCard = {
   merchantId: string; cardId: string; programId: string; merchantName: string;
   title: string; color: string; rewardLabel: string; threshold: number;
   balance: number; version: number; qrVersion: number; externalId: string;
-  pending: boolean;
+  pending: boolean; lookupCode: string;
 };
 
 export interface WalletProvider {

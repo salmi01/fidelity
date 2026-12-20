@@ -2,6 +2,7 @@ import { createPrivateKey, sign, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import { ary } from "../../i18n/ary";
 import { points } from "../../i18n/format";
+import { progress } from "../cards/progress";
 import { type WalletCard, type WalletProvider, WalletError } from "./provider";
 
 const tokenEndpoint = "https://oauth2.googleapis.com/token";
@@ -77,22 +78,30 @@ export class GoogleWallet implements WalletProvider {
     const send = await this.authorize(signal);
     const id = card.externalId;
     const classId = this.issuer + ".dima_program_" + card.programId;
+    const { current, rewardsAvailable } = progress(card.balance, card.threshold);
+    const percent = rewardsAvailable ? 100 : Math.round(current * 100 / card.threshold);
+    const origin = "https://" + this.config.origin;
     const fields = {
-      loyaltyPoints: { label: ary.wallet.label, balance: { int: card.balance } },
-      barcode: { type: "QR_CODE", value: qr, alternateText: card.rewardLabel },
-      heroImage: { sourceUri: { uri: "https://" + this.config.origin + "/brand/aurora.png" } },
-      hexBackgroundColor: "#0E3E2E",
+      loyaltyPoints: { label: rewardsAvailable ? ary.card.gifts : ary.wallet.label,
+        balance: { string: rewardsAvailable ? String(rewardsAvailable) : current + " / " + card.threshold } },
+      barcode: { type: "QR_CODE", value: qr, alternateText: card.lookupCode },
+      heroImage: { sourceUri: { uri: origin + "/brand/progress/" + percent + ".png" } },
       textModulesData: [{ id: "reward", header: card.title,
-        body: ary.wallet.rule(points(card.threshold), card.rewardLabel) }],
+        body: ary.wallet.rule(points(card.threshold), card.rewardLabel) + "\n" + ary.wallet.label + " " + card.balance }],
     };
     const path = "loyaltyObject/" + id;
     // PATCH absolu. Sur un rejeu après perte de réponse, réutiliser l'objet existant.
     if (await send(path, "PATCH", fields, 404)) return;
-    await send("loyaltyClass", "POST", {
-      id: classId, issuerName: card.merchantName, programName: card.title,
+    const design = {
+      programName: card.rewardLabel, reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#0E3E2E",
+      heroImage: { sourceUri: { uri: origin + "/brand/aurora.png" } },
+    };
+    const newClass = await send("loyaltyClass", "POST", {
+      id: classId, issuerName: card.merchantName,
       programLogo: { sourceUri: { uri: this.config.logo } },
-      reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#0E3E2E",
+      ...design,
     }, 409);
+    if (!newClass) await send("loyaltyClass/" + classId, "PATCH", design);
     const created = await send("loyaltyObject", "POST", { id, classId, state: "ACTIVE", ...fields }, 409);
     if (!created) await send(path, "PATCH", fields);
   }

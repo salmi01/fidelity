@@ -9,7 +9,7 @@ type Status = "STALE" | "QUEUED" | "DONE" | "FAILED" | "RETRY";
 type Pass = { externalId: string; state: "PENDING" | "ACTIVE" | "INACTIVE" };
 
 export function claim(db: Database, target: string | null) {
-  return db.$queryRaw<Job[]>`SELECT * FROM public.wallet_claim(${target}::uuid)`;
+  return db.$queryRaw<Job[]>`SELECT * FROM public.wallet_claim_display(${target}::uuid)`;
 }
 
 export async function deliver(db: Database, provider: WalletProvider, key: string, job: Job) {

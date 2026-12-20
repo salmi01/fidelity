@@ -65,8 +65,9 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 
 .pass-face { padding:18px 7% 8px; background:url("/brand/aurora.png") center 12px / 100% auto no-repeat; }
 .card-tools { justify-content:space-between; }
-.pass-heading { font-size:1.22rem; font-weight:800; text-align:left; text-shadow:0 1px 5px #092b20; }
-.pass-heading svg { background:var(--tint); color:var(--on-tint); border-radius:10px; padding:6px; width:36px; height:36px; }
+.pass-heading { font-size:1.34rem; font-weight:800; text-align:left; text-shadow:0 1px 5px #092b20; }
+.pass-heading svg { color:#f7ba01; width:27px; height:27px; }
+.pass-heading + .pass-gift { margin-top:40px; }
 .pass h2 { margin:48px 0 0; font-size:.9rem; font-weight:500; color:#e8f5ee; }
 .pass-gift { justify-content:center; font-size:1.7rem; line-height:1.45; font-weight:850; }
 .pass .remaining { color:inherit; font-weight:600; margin:3px 0 12px; }
@@ -78,7 +79,7 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 .meter div { height:100%; background:#f7ba01; border-radius:inherit; }
 .pass-numbers { justify-content:center; font-size:.89rem; margin-top:7px; }
 .pass-numbers bdi { color:#f7ba01; font:700 1rem Arial,sans-serif; }
-.pass-paper { padding:4px 8% 18px; display:grid; justify-items:center; grid-template-columns:minmax(0,1fr); }
+.pass-paper { padding:2px 8% 12px; display:grid; justify-items:center; grid-template-columns:minmax(0,1fr); }
 .pass-paper small { color:#e8f5ee; font-size:.78rem; }
 .dummy-qr { display:grid; justify-items:center; gap:10px; padding:24px; background:white; color:#0e3e2e; border-radius:18px; }
 .signature { font:800 1.32rem Arial,sans-serif; margin-top:12px; }
@@ -94,6 +95,7 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 .present strong { font-size: 1.2rem; }
 .present[open] > svg { min-inline-size: 0; }
 .customer {
+  color-scheme: only light;
   inline-size: min(92%,390px); display: grid; gap: 20px; justify-items: stretch;
   margin: 24px auto 65px; text-align: center; grid-template-columns: minmax(0,1fr);
 }

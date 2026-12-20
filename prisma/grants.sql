@@ -13,6 +13,7 @@ GRANT SELECT ON public.owner_cards TO dima_app;
 GRANT EXECUTE ON FUNCTION public.wallet_prepare(uuid,text,text), public.wallet_claim(uuid),
   public.wallet_finish(uuid,uuid,integer,boolean,text) TO dima_app;
 GRANT EXECUTE ON FUNCTION public.wallet_retry(uuid,uuid) TO dima_operator;
+GRANT EXECUTE ON FUNCTION public.wallet_claim_display(uuid) TO dima_app;
 GRANT SELECT ON public.wallet_failures TO dima_operator;
 GRANT SELECT, UPDATE (title,color,reward_label,threshold,status,activated_at) ON public.programs TO dima_app;
 GRANT EXECUTE ON FUNCTION public.join_offer(text), public.issue_card(text,text,text,text),

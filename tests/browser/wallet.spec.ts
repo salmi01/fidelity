@@ -2,6 +2,15 @@ import { expect, test } from "@playwright/test";
 import { demo } from "../../prisma/demo";
 import { ary } from "../../src/i18n/ary";
 
+test("bannières publiques Wallet sans identifiant client", async ({ request }) => {
+  for (const value of [0, 20, 100]) {
+    const image = await request.get("/brand/progress/" + value + ".png");
+    expect(image.headers()["content-type"]).toContain("image/png");
+    expect((await image.body()).readUInt32BE(16)).toBe(1440);
+  }
+  expect((await request.get("/brand/progress/101.png")).status()).toBe(404);
+});
+
 test("bouton officiel et émission depuis la seule session autorisée, HTTP Google simulé", async ({ page, request }) => {
   const origin = process.env.APP_ORIGIN!;
   await page.setViewportSize({ width: 320, height: 850 });
