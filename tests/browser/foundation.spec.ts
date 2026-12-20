@@ -221,6 +221,9 @@ test("configuration, affiche, deux commerces, récupération et session limitée
   const privatePath = new URL(first.url()).pathname;
   expect(new URL(first.url()).hash).toBe("");
   await first.screenshot({ path: ".qa/pass.png", fullPage: true });
+  const qrRatio = await first.locator(".personal").evaluate(button =>
+    button.clientWidth / button.closest(".pass")!.clientWidth);
+  expect(qrRatio).toBeGreaterThanOrEqual(0.75);
   const qr = decode(await first.locator(".personal svg").first().screenshot());
   expect(qr.startsWith("dima.1.")).toBe(true);
   await expect(first.locator(".pass-numbers bdi")).toHaveText("0/10");

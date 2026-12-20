@@ -59,7 +59,9 @@ it("signe les JWT, réutilise la classe et l'objet et synchronise un solde absol
   await google.syncCard(card, "qr-test", signal);
   expect(calls[1]?.body).toMatchObject({ id: "123.dima_program_def", programName: card.title });
   expect(calls[2]?.body).toMatchObject({ id: card.externalId, classId: "123.dima_program_def",
-    barcode: { type: "QR_CODE", value: "qr-test" }, loyaltyPoints: { balance: { int: 8 } } });
+    hexBackgroundColor: "#0E3E2E",
+    heroImage: { sourceUri: { uri: "https://loyalty.example.org/brand/aurora.png" } },
+    barcode: { type: "QR_CODE", value: "qr-test", alternateText: card.rewardLabel }, loyaltyPoints: { balance: { int: 8 } } });
   const link = google.createSaveLink(card.externalId);
   expect(link.length).toBeLessThan(1800);
   const claims = decode(link.split("/").at(-1)!);

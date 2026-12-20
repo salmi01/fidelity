@@ -76,7 +76,11 @@ for (const width of [320, 360, 390, 768, 1440]) {
       const input = page.getByLabel(site.demo.shop);
       await expect(input).toBeFocused();
       const calls: string[] = [];
-      page.on("request", req => calls.push(new URL(req.url()).pathname));
+      page.on("request", req => {
+        // Chrome peut terminer le chargement de l’icône après l’hydratation.
+        if (req.method() === "GET" && req.url() === process.env.APP_ORIGIN + "/brand/favicon.svg") return;
+        calls.push(new URL(req.url()).pathname);
+      });
       const name = "قهوة الأطلس Atlas 42 مراكش المدينة";
       await input.fill("مقهى النخيل");
       await expect(page.locator(".sample bdi")).toHaveText("مقهى النخيل");

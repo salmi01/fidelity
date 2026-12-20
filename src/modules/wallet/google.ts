@@ -79,8 +79,9 @@ export class GoogleWallet implements WalletProvider {
     const classId = this.issuer + ".dima_program_" + card.programId;
     const fields = {
       loyaltyPoints: { label: ary.wallet.label, balance: { int: card.balance } },
-      barcode: { type: "QR_CODE", value: qr },
-      hexBackgroundColor: card.color,
+      barcode: { type: "QR_CODE", value: qr, alternateText: card.rewardLabel },
+      heroImage: { sourceUri: { uri: "https://" + this.config.origin + "/brand/aurora.png" } },
+      hexBackgroundColor: "#0E3E2E",
       textModulesData: [{ id: "reward", header: card.title,
         body: ary.wallet.rule(points(card.threshold), card.rewardLabel) }],
     };
@@ -90,7 +91,7 @@ export class GoogleWallet implements WalletProvider {
     await send("loyaltyClass", "POST", {
       id: classId, issuerName: card.merchantName, programName: card.title,
       programLogo: { sourceUri: { uri: this.config.logo } },
-      reviewStatus: "UNDER_REVIEW", hexBackgroundColor: card.color,
+      reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#0E3E2E",
     }, 409);
     const created = await send("loyaltyObject", "POST", { id, classId, state: "ACTIVE", ...fields }, 409);
     if (!created) await send(path, "PATCH", fields);

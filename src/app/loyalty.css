@@ -7,7 +7,7 @@
 .pass-gift, .actions, .flat, .count-input, .color-options, .stage > h2, .fixed, .private summary {
   display: flex; align-items: center; gap: 12px;
 }
-.workspace svg:not(.rosette), .customer svg { flex-shrink: 0; }
+.workspace svg, .customer svg { flex-shrink: 0; }
 .workspace .back { inline-size: fit-content; }
 .shop-heading { justify-content: space-between; margin-block: 5px 16px; flex-wrap: wrap; }
 .shop-name { min-inline-size: 0; flex-wrap: wrap; gap: 6px 12px; }
@@ -59,48 +59,36 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 .pass {
   inline-size: min(100%, 390px); min-inline-size: 0; position: relative;
   border-radius: 27px; overflow: hidden; overflow-wrap: anywhere; isolation: isolate;
-  background: var(--card); text-align: start; box-shadow: 0 22px 36px -18px #23104540, 0 4px 12px #2417400b, 0 0 0 1px #2010330d;
+  background: #0e3e2e; color: #fcfbf6; text-align: center;
+  box-shadow: 0 22px 36px -18px #092b2040, 0 4px 12px #092b200b;
 }
-.pass-face {
-  position: relative; isolation: isolate; overflow: hidden;
-  color: var(--on-tint); background-color: var(--tint);
-  padding: 22px 25px 24px;
-}
-.pass-face::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: radial-gradient(ellipse at top left, #ffffff38, transparent 58%),
-    linear-gradient(120deg, transparent 10%, #ffffff0a 35%, transparent 36%, #05032010);
-  mask-image: linear-gradient(to right, #000, transparent 70%);
-}
-.rosette {
-  position: absolute; z-index: -1; inline-size: 78%; inset-inline-end: -30%; inset-block-start: -12%;
-  fill: none; stroke: currentColor; stroke-width: .55; opacity: .19;
-}
-.pass-heading, .pass-numbers, .card-tools { justify-content: space-between; }
-.pass-heading { font-size: 1.07rem; font-weight: 800; }
-.foil {
-  block-size: 39px; inline-size: 46px; flex: none; border-radius: 12px; display: grid; place-items: center;
-  background: linear-gradient(130deg, #ffefae 5%, #e7a646 30%, #fff6c6 54%, #f6bb63 84%, #ffea9a);
-  color: #48290c; box-shadow: inset 0 0 0 1px #ffffff8c;
-}
-.pass h2 { margin-block: 24px 3px; font-size: clamp(1.4rem, 5.5vw, 1.8rem); font-weight: 850; line-height: 1.55; }
-.pass h2 bdi { display: inline; }
-.pass-gift { gap: 8px; font-size: .97rem; font-weight: 650; }
-.pass-numbers { margin-block: 28px 9px; font-size: .93rem; }
-.pass-numbers bdi { font: 750 1.28rem/1.3 Arial, sans-serif; font-variant-numeric: tabular-nums; }
-.meter { block-size: 8px; background: color-mix(in srgb,currentColor 24%,transparent); border-radius: 8px; }
-.meter div { block-size: 100%; background: currentColor; border-radius: inherit; }
-.pass-paper { padding: 19px 20px 22px; text-align: center; display: grid; justify-items: center; }
-.pass-paper > strong { font-size: 1.09rem; }
-.pass-paper > * { min-inline-size: 0; max-inline-size: 100%; }
-.dummy-qr { display: grid; justify-items: center; gap: 10px; margin-block-start: 16px; font-size: .87rem; color: var(--muted); }
-.perforation { border-block-start: 2px dashed var(--border); margin-block: 17px; inline-size: 100%; }
-.remaining { font-weight: 650; color: var(--ink); font-size: .96rem; }
-.earned { border-radius: 16px; margin-block-end: 12px; padding: 9px 14px; }
-.earned p { color: inherit; font-size: .95rem; }
-.personal { position: relative; inline-size: min(216px, 100%); display: block; line-height: 0; background: var(--card); color: var(--ink); }
+
+.pass-face { padding:18px 7% 8px; background:url("/brand/aurora.png") center 12px / 100% auto no-repeat; }
+.card-tools { justify-content:space-between; }
+.pass-heading { font-size:1.22rem; font-weight:800; text-align:left; text-shadow:0 1px 5px #092b20; }
+.pass-heading svg { background:var(--tint); color:var(--on-tint); border-radius:10px; padding:6px; width:36px; height:36px; }
+.pass h2 { margin:48px 0 0; font-size:.9rem; font-weight:500; color:#e8f5ee; }
+.pass-gift { justify-content:center; font-size:1.7rem; line-height:1.45; font-weight:850; }
+.pass .remaining { color:inherit; font-weight:600; margin:3px 0 12px; }
+.stamps { display:flex; justify-content:center; gap:clamp(3px,1.3vw,8px); direction:rtl; }
+.stamps span { width:24px; min-width:0; aspect-ratio:1; border:2px solid; border-radius:50%; display:grid; place-items:center; }
+.stamps span:has(svg) { background:#f7ba01; color:#092b20; border-color:#f7ba01; }
+.stamps svg { max-width:100%; height:auto; }
+.meter { height:8px; background:#ffffff40; border-radius:8px; }
+.meter div { height:100%; background:#f7ba01; border-radius:inherit; }
+.pass-numbers { justify-content:center; font-size:.89rem; margin-top:7px; }
+.pass-numbers bdi { color:#f7ba01; font:700 1rem Arial,sans-serif; }
+.pass-paper { padding:4px 8% 18px; display:grid; justify-items:center; grid-template-columns:minmax(0,1fr); }
+.pass-paper small { color:#e8f5ee; font-size:.78rem; }
+.dummy-qr { display:grid; justify-items:center; gap:10px; padding:24px; background:white; color:#0e3e2e; border-radius:18px; }
+.signature { font:800 1.32rem Arial,sans-serif; margin-top:12px; }
+.signature span { color:#f7ba01; }
+.earned { border-radius:16px; margin-block:8px; padding:9px 14px; background:#fff5d6; color:#092b20; }
+.earned p { color:inherit; font-size:.95rem; }
+.personal { position:relative; inline-size:min(320px,100%); padding:0; border:0; display:block; line-height:0; background:white; border-radius:18px; overflow:hidden; }
+.pass .manual { color:#fcfbf6; letter-spacing:.06em; margin-top:10px; }
 .personal > svg:first-child, .present > svg { inline-size: 100%; block-size: auto; display: block; }
-.personal > svg:last-child { position: absolute; inset-inline-end: -3px; inset-block-end: 1px; color: var(--ink); }
+.personal > svg:last-child { position: absolute; inset-inline-end: 4px; inset-block-end: 4px; width:14px; height:14px; color: var(--ink); }
 .manual { font: 700 1.05rem/1.6 ui-monospace, monospace; margin-block-start: 4px; color: var(--ink); }
 .present { text-align: center; justify-items: center; }
 .present strong { font-size: 1.2rem; }
@@ -142,16 +130,12 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 @media (max-width: 460px) {
   .workspace { inline-size: 92%; }
   .workspace h2 { font-size: 1.12rem; }
-  .workspace .pass h2 { font-size: 1.4rem; }
+  .workspace .pass h2 { font-size: .9rem; }
   .settings, .poster-section { padding: 19px 15px; border-radius: 20px; grid-template-columns: minmax(0,1fr); }
   .color-options { gap: 12px; }
-  .pass-face { padding: 17px 20px 20px; }
-  .pass h2 { margin-block-start: 14px; }
-  .pass-numbers { margin-block-start: 17px; }
-  .pass-paper { padding: 16px; }
+
   .customer { gap: 15px; margin-block-start: 14px; }
   .customer h1 { font-size: 1.12rem; }
-  .personal { inline-size: min(190px,100%); }
   .card-tools { gap: 4px; }
   .card-tools .flat { font-size: .9rem; }
 }
