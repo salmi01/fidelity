@@ -20,7 +20,7 @@ export default defineConfig({
     trace: "off",
   },
   webServer: {
-    command: "node " + (wallet ? "--import ./tests/google-http.mjs " : "") +
+    command: "node " + (wallet ? "--import ./tests/google-http.mjs " : process.env.CLERK_RECIPE==="local"?"--import ./tests/clerk-http.mjs ":"") +
       "node_modules/next/dist/bin/next start -H localhost -p " + new URL(baseURL).port,
     url: baseURL, reuseExistingServer: false, timeout: 60000,
     env: { TEST_SIGNING_KEY: "", TEST_OPERATOR_URL: "" },

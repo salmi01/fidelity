@@ -23,3 +23,26 @@ DROP POLICY IF EXISTS manage_pilot ON public.pilot_access;
 CREATE POLICY manage_pilot ON public.pilot_access TO dima_operator
   USING (true) WITH CHECK (true);
 COMMIT;
+
+BEGIN;
+GRANT EXECUTE ON FUNCTION public.actor_allowed(), public.creation_room(), public.shop_writable(uuid) TO dima_app;
+GRANT USAGE ON SCHEMA public TO dima_platform;
+GRANT SELECT ON merchants,memberships,programs,pilot_access TO dima_platform;
+GRANT SELECT(merchant_id,created_at) ON cards TO dima_platform;
+GRANT SELECT(id,merchant_id,kind,created_at,reverses_id) ON operations TO dima_platform;
+GRANT UPDATE(status) ON merchants TO dima_platform;
+GRANT INSERT,UPDATE(enabled) ON pilot_access TO dima_platform;
+GRANT SELECT,INSERT,UPDATE ON platform_users TO dima_platform;
+GRANT SELECT,INSERT ON platform_notes,platform_audit TO dima_platform;
+DO $$
+DECLARE tab text;
+BEGIN
+ FOREACH tab IN ARRAY ARRAY['merchants','memberships','programs','pilot_access','cards','operations'] LOOP
+   EXECUTE format('DROP POLICY IF EXISTS platform_access ON %I', tab);
+   EXECUTE format('CREATE POLICY platform_access ON %I TO dima_platform USING (true) WITH CHECK (true)', tab);
+ END LOOP;
+END $$;
+COMMIT;
+
+GRANT SELECT, UPDATE ON subscriptions TO dima_platform;
+GRANT SELECT, INSERT ON payments TO dima_platform;

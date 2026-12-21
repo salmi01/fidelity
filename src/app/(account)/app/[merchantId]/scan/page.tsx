@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound,redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Checkout } from "@/components/checkout";
 import { ary } from "@/i18n/ary";
@@ -15,10 +15,12 @@ export default async function Register({ params }: PageProps<"/app/[merchantId]/
   const actor = await pageActor();
   const id = merchantId.safeParse((await params).merchantId);
   if (!id.success) notFound();
-  const shop = await readMerchant(db(), actor, id.data).catch((error: unknown) => {
+  const shop = await readMerchant(db(), actor, id.data, undefined, true).catch((error: unknown) => {
     if (error instanceof AccessError && error.code === "NOT_FOUND") notFound();
     throw error;
   });
+  const [access]=await db().$queryRaw<{ok:boolean}[]>`SELECT public.shop_writable(${id.data}::uuid) AS ok`;
+  if(!access?.ok) redirect("/app/"+shop.id);
   const program = await readProgram(db(), actor, shop.id);
   return <main className="panel checkout">
     <Link href={"/app/" + shop.id} className="back"><ArrowRight aria-hidden /><bdi dir="auto">{shop.name}</bdi></Link>

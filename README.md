@@ -149,15 +149,17 @@ La branche Neon reste au schéma du lot 1. Les étapes PostgreSQL ci-dessous s�
 
 ### 1. PostgreSQL local
 
-Sur un cluster de développement dédié, ouvrir `psql` avec l’administrateur et exécuter une fois les commandes suivantes. Utiliser trois mots de passe distincts. Les commandes `\password` ouvrent une saisie masquée.
+Sur un cluster de développement dédié, ouvrir `psql` avec l’administrateur et exécuter une fois les commandes suivantes. Utiliser quatre mots de passe distincts. Les commandes `\password` ouvrent une saisie masquée.
 
 ```sql
 CREATE ROLE dima_migrate LOGIN;
 CREATE ROLE dima_app LOGIN;
 CREATE ROLE dima_operator LOGIN;
+CREATE ROLE dima_platform LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
 \password dima_migrate
 \password dima_app
 \password dima_operator
+\password dima_platform
 CREATE DATABASE dima_local OWNER dima_migrate;
 ```
 
@@ -174,6 +176,7 @@ Copier `.env.example` dans `.env`. Renseigner les valeurs servant à Next.js pui
 | `.env` | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clé publique de développement `pk_test_…`, disponible au build |
 | `.env` | `CLERK_SECRET_KEY` | Clé serveur `sk_test_…` de la même instance |
 | `.env` | `CLERK_JWT_KEY` | Facultative. Clé publique PEM de cette instance pour la vérification locale, à renouveler lors des rotations. Vide par défaut pour utiliser le mécanisme de clés de Clerk |
+| `.env` | `ADMIN_CLERK_IDS`, `ADMIN_DATABASE_URL` | Liste des identifiants habilités et URL serveur du rôle `dima_platform`. Voir [Administration](docs/admin.md) |
 | `.env.migration` | `DIRECT_URL` | URL directe de `dima_migrate` sur la même base, lue par Prisma CLI |
 | `.env.operator` | `PILOT_DATABASE_URL` | URL de `dima_operator` sur cette base. Autorisations pilote, consultation et reprise des anomalies Wallet |
 | `.env.operator` | `SEED_DATABASE_URL` | URL locale du propriétaire des tables pour les données fictives. Hôte 127.0.0.1, base `dima_local`, sans paramètres |
@@ -199,7 +202,7 @@ pnpm demo:card
 pnpm dev
 ```
 
-Ouvrir [l’accueil local](http://localhost:3000). Les commandes de droits sont réexécutables. Elles séparent le propriétaire de migration, le serveur web et l’opérateur. `pnpm db:migrate` exécute `prisma migrate deploy`. En déploiement, réserver cette commande à une seule étape contrôlée avant la bascule. Le build ne migre aucune base.
+Ouvrir [l’accueil local](http://localhost:3000). Les commandes de droits sont réexécutables. Elles séparent le propriétaire de migration, le serveur web, l’administration et l’opérateur. `pnpm db:migrate` exécute `prisma migrate deploy`. En déploiement, réserver cette commande à une seule étape contrôlée avant la bascule. Le build ne migre aucune base.
 
 Pour contrôler le build et le démarrage hors mode développement, arrêter le serveur de développement puis lancer `pnpm build` et `pnpm start -H localhost`. Après un changement de clé publique, reconstruire le client.
 
@@ -236,3 +239,7 @@ Avant de déployer cette version, appliquer la migration additive `2026122000010
 Sans nouvelle variable, le serveur utilise le domaine de `APP_ORIGIN` pour publier les bannières PNG sous `/brand/progress/0.png` à `/brand/progress/100.png`. Ces images communes ne contiennent aucun identifiant. Après déploiement, vérifier que `/brand/progress/20.png` répond en HTTPS sans authentification. Le traitement planifié synchronise les changements de solde et réconcilie les cartes inchangées après 24 h. Les anciens modèles Google déjà créés conservent leur titre jusqu’à une mise à jour du modèle ou une nouvelle émission.
 
 Tester sur une carte fictive avec un compte Wallet autorisé. Scanner le QR Wallet en caisse, comparer le code manuel à celui de la carte web, créditer jusqu’au seuil, attendre la synchronisation, remettre la récompense puis vérifier le nouveau solde. La barre reste pleine tant qu’une récompense est disponible. La suite `pnpm test:local` simule Google et utilise PostgreSQL éphémère.
+
+## Administration Cliyan · lots 1 et 2
+
+Consulter [le guide d’installation et de recette](docs/admin.md) avant de lancer les migrations ou de modifier les droits. Le rôle PostgreSQL dédié `dima_platform` est requis par la section administration de `prisma/grants.sql`. Les variables d’administration restent exclusivement côté serveur. Les nouvelles migrations donnent un pilote gratuit et préservent les commerces existants. Aucun traitement de paiement en ligne.

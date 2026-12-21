@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import pg from "pg";
+import { verifyMigration } from "./migrate-admin";
 import { config } from "dotenv";
 
 async function freePort() {
@@ -25,6 +26,8 @@ const password = () => randomBytes(24).toString("hex");
 const admin = password();
 const app = password();
 const operator = password();
+const platform = password();
+
 const port = await freePort();
 const url = (role: string, pass: string) => `postgresql://${role}:${pass}@127.0.0.1:${port}/`;
 const direct = url("dima_migrate", admin) + "dima_test";
@@ -59,13 +62,17 @@ try {
   started = true;
   const bootstrap = url("dima_migrate", admin) + "postgres";
   await sql(bootstrap, "CREATE DATABASE dima_test");
+  await sql(bootstrap, "CREATE DATABASE admin_fixture");
+  await verifyMigration(direct);
   await sql(direct, `CREATE ROLE dima_app LOGIN PASSWORD '${app}';
-    CREATE ROLE dima_operator LOGIN PASSWORD '${operator}';`);
+    CREATE ROLE dima_platform LOGIN PASSWORD '${platform}'; CREATE ROLE dima_operator LOGIN PASSWORD '${operator}';`);
   cli("prisma/build/index.js", ["migrate", "deploy"], { DIRECT_URL: direct });
   cli("prisma/build/index.js", ["migrate", "diff", "--from-config-datasource",
     "--to-schema", "prisma/schema.prisma", "--exit-code"], { DIRECT_URL: direct });
   await sql(direct, readFileSync("prisma/grants.sql", "utf8"));
+  await sql(direct, "INSERT INTO platform_users(user_id,quota) VALUES ('user_demoOwnerA',100),('user_demoOwnerB',100)");
   const testDb = {
+    ADMIN_DATABASE_URL: url("dima_platform",platform)+"dima_test",
     DATABASE_URL: actor, SEED_DATABASE_URL: direct, PILOT_DATABASE_URL: operatorUrl,
     DEMO_OWNER_A: "user_demoOwnerA", DEMO_STAFF_A: "user_demoStaffA",
     DEMO_OWNER_B: "user_demoOwnerB", DEMO_STAFF_B: "user_demoStaffB",
@@ -89,6 +96,7 @@ try {
     const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const env = {
       APP_ORIGIN: "http://localhost:" + await freePort(),
+      ADMIN_DATABASE_URL: testDb.ADMIN_DATABASE_URL, ADMIN_CLERK_IDS: "user_platformAdmin",
       DATABASE_URL: actor, GOOGLE_WALLET_ENABLED: "false",
       CARD_QR_SIGNING_KEY: randomBytes(32).toString("hex"), RATE_LIMIT_KEY: randomBytes(32).toString("hex"),
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: live ? pk! : "pk_test_" + Buffer.from("dima-test.clerk.accounts.dev$").toString("base64url"),

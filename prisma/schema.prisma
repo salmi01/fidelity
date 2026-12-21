@@ -31,14 +31,17 @@ model PilotAccess {
 }
 
 model Merchant {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name        String
-  slug        String         @unique
-  timezone    String
-  status      MerchantStatus @default(ACTIVE)
-  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  memberships Membership[]
-  program     Program?
+  subscription Subscription?
+  payments     Payment[]
+  notes        PlatformNote[]
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  slug         String         @unique
+  timezone     String
+  status       MerchantStatus @default(ACTIVE)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  memberships  Membership[]
+  program      Program?
 
   @@map("merchants")
 }
@@ -47,7 +50,7 @@ model Membership {
   id          String       @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   revokedAt   DateTime?    @map("revoked_at") @db.Timestamptz(6)
   invitations Invitation[]
-  operations Operation[]
+  operations  Operation[]
   merchantId  String       @map("merchant_id") @db.Uuid
   clerkUserId String       @map("clerk_user_id")
   role        MerchantRole
@@ -62,15 +65,15 @@ model Membership {
 }
 
 model Invitation {
-  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  merchantId  String     @map("merchant_id") @db.Uuid
-  tokenHash   String     @unique @map("token_hash")
-  createdBy   String     @map("created_by")
-  creator     Membership @relation(fields: [merchantId, createdBy], references: [merchantId, clerkUserId], onDelete: Restrict, onUpdate: Restrict)
-  expiresAt   DateTime   @default(dbgenerated("(clock_timestamp() + '24:00:00'::interval)")) @map("expires_at") @db.Timestamptz(6)
-  consumedAt  DateTime?  @map("consumed_at") @db.Timestamptz(6)
-  revokedAt   DateTime?  @map("revoked_at") @db.Timestamptz(6)
-  createdAt   DateTime   @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId String     @map("merchant_id") @db.Uuid
+  tokenHash  String     @unique @map("token_hash")
+  createdBy  String     @map("created_by")
+  creator    Membership @relation(fields: [merchantId, createdBy], references: [merchantId, clerkUserId], onDelete: Restrict, onUpdate: Restrict)
+  expiresAt  DateTime   @default(dbgenerated("(clock_timestamp() + '24:00:00'::interval)")) @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime?  @map("consumed_at") @db.Timestamptz(6)
+  revokedAt  DateTime?  @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime   @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
 
   @@index([merchantId, id])
   @@index([expiresAt])
@@ -101,7 +104,7 @@ enum CardStatus {
 
 model Card {
   passes       WalletPass[]
-  operations Operation[]
+  operations   Operation[]
   id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   merchantId   String        @map("merchant_id") @db.Uuid
   programId    String        @map("program_id") @db.Uuid
@@ -172,14 +175,14 @@ model CardSession {
 }
 
 model WalletPass {
-  merchantId    String    @map("merchant_id") @db.Uuid
-  cardId        String    @map("card_id") @db.Uuid
+  merchantId    String     @map("merchant_id") @db.Uuid
+  cardId        String     @map("card_id") @db.Uuid
   provider      String
-  externalId    String    @unique @map("external_id")
-  state         String    @default("PENDING")
-  syncedVersion Int?      @map("synced_version")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  card          Card      @relation(fields: [merchantId, cardId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  externalId    String     @unique @map("external_id")
+  state         String     @default("PENDING")
+  syncedVersion Int?       @map("synced_version")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  card          Card       @relation(fields: [merchantId, cardId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
   job           WalletJob?
 
   @@id([merchantId, cardId, provider])
@@ -188,17 +191,17 @@ model WalletPass {
 }
 
 model WalletJob {
-  merchantId    String    @map("merchant_id") @db.Uuid
-  cardId        String    @map("card_id") @db.Uuid
+  merchantId    String     @map("merchant_id") @db.Uuid
+  cardId        String     @map("card_id") @db.Uuid
   provider      String
-  targetVersion Int       @map("target_version")
-  deactivate    Boolean   @default(false)
-  attempts      Int       @default(0)
-  dueAt         DateTime  @default(now()) @map("due_at") @db.Timestamptz(6)
-  leaseUntil    DateTime? @map("lease_until") @db.Timestamptz(6)
-  leaseToken    String?   @map("lease_token") @db.Uuid
-  lastErrorCode String?   @map("last_error_code")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  targetVersion Int        @map("target_version")
+  deactivate    Boolean    @default(false)
+  attempts      Int        @default(0)
+  dueAt         DateTime   @default(now()) @map("due_at") @db.Timestamptz(6)
+  leaseUntil    DateTime?  @map("lease_until") @db.Timestamptz(6)
+  leaseToken    String?    @map("lease_token") @db.Uuid
+  lastErrorCode String?    @map("last_error_code")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   pass          WalletPass @relation(fields: [merchantId, cardId, provider], references: [merchantId, cardId, provider], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([merchantId, cardId, provider])
@@ -216,4 +219,81 @@ model RateLimit {
   @@id([bucketHash, windowStart])
   @@index([expiration])
   @@map("rate_limits")
+}
+
+model PlatformUser {
+  userId    String  @id @map("user_id")
+  quota     Int     @default(1)
+  suspended Boolean @default(false)
+  reason    String?
+
+  @@map("platform_users")
+}
+
+model PlatformAudit {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor     String
+  action    String
+  target    String
+  reason    String
+  changes   Json
+  createdAt DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  @@index([target, createdAt(sort: Desc)])
+  @@map("platform_audit")
+}
+
+model PlatformNote {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId String   @map("merchant_id") @db.Uuid
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor      String
+  body       String
+  createdAt  DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  @@index([merchantId, createdAt(sort: Desc)])
+  @@map("platform_notes")
+}
+
+model Subscription {
+  merchantId       String    @id @map("merchant_id") @db.Uuid
+  merchant         Merchant  @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plan             String    @default("Pilote")
+  price            Int       @default(0)
+  starts           DateTime  @default(dbgenerated("((now() AT TIME ZONE 'Africa/Casablanca'::text))::date")) @db.Date
+  ends             DateTime? @db.Date
+  trial            Boolean   @default(false)
+  suspended        Boolean   @default(false)
+  suspensionReason String?   @map("suspension_reason")
+  revision         Int       @default(0)
+  rightsRevision   Int       @default(0) @map("rights_revision")
+
+  @@index([ends])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id          String   @id @db.Uuid
+  merchantId  String   @map("merchant_id") @db.Uuid
+  merchant    Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  amount      Int
+  paidOn      DateTime @map("paid_on") @db.Date
+  method      String
+  coveredFrom DateTime @map("covered_from") @db.Date
+  coveredTo   DateTime @map("covered_to") @db.Date
+  plan        String
+  price       Int
+  reference   String?
+  note        String?
+  requestHash String   @map("request_hash")
+  previous    Json
+  revision    Int
+  reverses    String?  @unique @db.Uuid
+  original    Payment? @relation("Reversal", fields: [reverses], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  correction  Payment? @relation("Reversal")
+  createdAt   DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  @@index([merchantId, paidOn(sort: Desc)])
+  @@index([paidOn(sort: Desc)])
+  @@map("payments")
 }

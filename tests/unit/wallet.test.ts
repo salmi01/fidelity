@@ -61,6 +61,10 @@ it("signe les JWT, réutilise la classe et l'objet et synchronise un solde absol
   expect(calls[2]).toMatchObject({ method: "PATCH", url: expect.stringMatching(/loyaltyClass\/123\.dima_program_def$/),
     body: { hexBackgroundColor: "#0E3E2E", heroImage: calls[1]?.body.heroImage } });
   expect(calls[3]?.body).not.toHaveProperty("hexBackgroundColor");
+  expect(calls[3]?.body).not.toHaveProperty("loyaltyPoints.balance.int");
+  for (const index of [0, 4]) {
+    expect(calls[index]?.body).toMatchObject({ loyaltyPoints: { balance: { int: null, string: "8 / 10" } } });
+  }
   expect(calls[3]?.body).toMatchObject({ id: card.externalId, classId: "123.dima_program_def",
     heroImage: { sourceUri: { uri: "https://loyalty.example.org/brand/progress/80.png" } },
     barcode: { type: "QR_CODE", value: "qr-test", alternateText: card.lookupCode }, loyaltyPoints: { balance: { string: "8 / 10" } } });
@@ -70,7 +74,7 @@ it("signe les JWT, réutilise la classe et l'objet et synchronise un solde absol
   expect(claims).toMatchObject({ aud: "google", typ: "savetowallet", origins: ["loyalty.example.org"] });
   expect(claims.payload).toEqual({ loyaltyObjects: [{ id: card.externalId }] });
   await google.syncCard({ ...card, balance: 0 }, "new-qr", signal);
-  expect(calls[5]).toMatchObject({ method: "PATCH", body: { loyaltyPoints: { balance: { string: "0 / 10" } } } });
+  expect(calls[5]).toMatchObject({ method: "PATCH", body: { loyaltyPoints: { balance: { int: null, string: "0 / 10" } } } });
   await google.deactivate(card.externalId, signal);
   expect(calls[6]).toMatchObject({ method: "PATCH", body: { state: "INACTIVE" } });
 });

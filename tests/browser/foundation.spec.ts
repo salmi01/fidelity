@@ -8,13 +8,13 @@ import { ary } from "../../src/i18n/ary";
 
 const [a, b] = demo;
 const origin = process.env.APP_ORIGIN!;
-function session(sub: string, azp = origin) {
+function session(sub: string, azp = origin, fva?: [number,number]) {
   const now = Math.floor(Date.now() / 1000);
   const encode = (object: object) => Buffer.from(JSON.stringify(object)).toString("base64url");
   // Catégorie publique d'un jeton de session Clerk, distincte des modèles JWT et M2M.
   const header = encode({ alg: "RS256", typ: "JWT", kid: "local", cat: "cl_B7d4PD111AAA" });
   const payload = encode({
-    sub, azp, v: 2, sid: "sess_local", iss: "https://dima-test.clerk.accounts.dev",
+    sub, azp, fva, v: 2, sid: "sess_local", iss: "https://dima-test.clerk.accounts.dev",
     iat: now, exp: now + 60, nbf: now - 5, sts: "active",
   });
   const input = header + "." + payload;
@@ -488,4 +488,87 @@ test("rejette les origines étrangères et limite les récupérations invalides"
     expect(res.status()).toBe(404);
   }
   expect(limited).toBe(true);
+});
+
+test("Liste administrateur, pilotage, session ouverte et administration mobile",async ({request,page})=>{
+ const admin=session("user_platformAdmin");
+ const target="user_noShop";
+ const body={kind:"pilot",target,enabled:true,reason:"Essai en boutique"};
+ for(const headers of [{},session(a.owner,origin,[1,0]),session(a.staff,origin,[1,0]),session("user_platformAdmin2")]){
+   expect([401,403]).toContain((await request.get("/api/admin?section=users",{headers})).status());
+   expect([401,403]).toContain((await request.post("/api/admin",{headers:{...headers,Origin:origin},data:body})).status());
+ }
+ const deniedPage=await request.get("/admin?section=users",{headers:session(a.owner)});
+ expect(await deniedPage.text()).not.toContain(target);
+ const post=(data:object)=>request.post("/api/admin",{headers:{...admin,Origin:origin},data});
+ expect((await request.post("/api/admin",{headers:{...admin,Origin:"https://other.example"},data:body})).status()).toBe(403);
+ expect((await post({...body,role:"OWNER"})).status()).toBe(422);
+ const users=await request.get("/api/admin?section=users",{headers:admin});
+ expect(users.status()).toBe(200);
+ const json=await users.json();
+ expect(json.rows.find((u:{id:string})=>u.id===target)).toMatchObject({memberships:[]});
+ expect(users.headers()["cache-control"]).toContain("no-store");
+ await page.setExtraHTTPHeaders(admin);
+ for(const width of [390,1280]){
+  await page.setViewportSize({width,height:820});
+  await page.goto("/admin");
+  await expect(page.getByText("Évolution quotidienne")).toBeVisible();
+  await page.screenshot({path:".qa/admin-"+width+".png",fullPage:true});
+  await page.goto("/admin?section=users");
+  await expect(page.getByText("En attente").first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ expect((await post(body)).status()).toBe(200);
+ const headers={...session(target),Origin:origin};
+ const open=()=>request.post("/api/merchants",{headers,data:{name:"Test limite"}});
+ const created=await Promise.all([open(),open()]);
+ expect(created.map(r=>r.status()).sort()).toEqual([201,403]);
+ const id=(await created.find(r=>r.ok())!.json()).id;
+ expect((await post({...body,enabled:false})).status()).toBe(200);
+ const read=()=>request.get("/api/merchants/"+id,{headers});
+ expect((await read()).status()).toBe(200);
+ expect((await post({...body,kind:"suspend"})).status()).toBe(200);
+ expect((await read()).status()).toBe(403);
+ expect((await post({...body,kind:"suspend",enabled:false})).status()).toBe(200);
+ expect((await post({kind:"note",target:id,body:"Note strictement interne",reason:"Contrôle"})).status()).toBe(200);
+ expect(await (await read()).text()).not.toContain("strictement interne");
+ await page.goto("/admin?section=shops&shop="+id);
+ await expect(page.getByText("Note strictement interne")).toBeVisible();
+ await page.setViewportSize({width:390,height:830});
+ await page.goto("/admin?section=subscriptions&shop="+id);
+ await page.getByRole("button",{name:"Encaisser"}).click();
+ await page.getByLabel("Montant encaissé en MAD").fill("245,50");
+ await page.getByLabel("Motif sans donnée sensible").fill("Essai versement");
+ await page.getByRole("button",{name:"Vérifier"}).click();
+ await expect(page.getByText("Récapitulatif")).toBeVisible();
+ await page.getByRole("button",{name:"Confirmer"}).click();
+ await expect(page.getByText(/Dernier paiement 245/)).toBeVisible();
+ await page.goto("/admin?section=payments&shop="+id);
+ await expect(page.getByText(/Net encaissé · 245/)).toBeVisible();
+ await page.getByRole("button",{name:"Corriger"}).click();
+ await page.getByLabel(/Restaurer les conditions/).check();
+ await page.getByLabel("Motif sans donnée sensible").fill("Erreur de saisie");
+ await page.getByRole("button",{name:"Vérifier"}).click();
+ await page.getByRole("button",{name:"Confirmer"}).click();
+ await expect(page.getByText(/Net encaissé · 0/)).toBeVisible();
+ const entries=await request.get("/api/admin?section=history&q="+id,{headers:admin});
+ expect((await entries.json()).rows.map((r:{action:string})=>r.action)).toEqual(["correct","payment","note"]);
+ await page.goto("/admin?section=history&q="+id);
+ await expect(page.getByText("Erreur de saisie")).toBeVisible();
+ const disable={kind:"shop",target:a.id,enabled:false,reason:"Test de suspension"};
+ expect((await post(disable)).status()).toBe(200);
+ try{
+  const endpoint="/api/merchants/"+a.id;
+  for(const actor of [a.owner,a.staff]){
+   const reply=await request.post(endpoint+"/operations",{headers:{...session(actor),Origin:origin,"Idempotency-Key":crypto.randomUUID()},
+     data:{kind:"EARN",cardId:crypto.randomUUID(),expectedVersion:0}});
+   expect(reply.status()).toBe(403);
+   expect((await reply.json()).code).toBe("SHOP_RESTRICTED");
+  }
+  await page.setExtraHTTPHeaders(session(a.owner));
+  await page.goto("/app/"+a.id);
+  await expect(page.getByText(ary.errors.SHOP_RESTRICTED,{exact:false})).toBeVisible();
+  await mobile(page);
+  expect(await page.locator("body").innerText()).not.toContain(disable.reason);
+ }finally{ expect((await post({...disable,enabled:true})).status()).toBe(200) }
 });

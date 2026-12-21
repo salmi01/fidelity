@@ -90,8 +90,11 @@ export class GoogleWallet implements WalletProvider {
         body: ary.wallet.rule(points(card.threshold), card.rewardLabel) + "\n" + ary.wallet.label + " " + card.balance }],
     };
     const path = "loyaltyObject/" + id;
+    // PATCH fusionne les champs. Effacer l'ancien entier uniquement sur les objets existants.
+    const patch = { ...fields, loyaltyPoints: { ...fields.loyaltyPoints,
+      balance: { int: null, ...fields.loyaltyPoints.balance } } };
     // PATCH absolu. Sur un rejeu après perte de réponse, réutiliser l'objet existant.
-    if (await send(path, "PATCH", fields, 404)) return;
+    if (await send(path, "PATCH", patch, 404)) return;
     const design = {
       programName: card.rewardLabel, reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#0E3E2E",
       heroImage: { sourceUri: { uri: origin + "/brand/aurora.png" } },
@@ -103,7 +106,7 @@ export class GoogleWallet implements WalletProvider {
     }, 409);
     if (!newClass) await send("loyaltyClass/" + classId, "PATCH", design);
     const created = await send("loyaltyObject", "POST", { id, classId, state: "ACTIVE", ...fields }, 409);
-    if (!created) await send(path, "PATCH", fields);
+    if (!created) await send(path, "PATCH", patch);
   }
 
   async deactivate(id: string, signal: AbortSignal) {

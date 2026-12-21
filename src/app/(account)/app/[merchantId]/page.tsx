@@ -18,13 +18,19 @@ export default async function Merchant({ params }: PageProps<"/app/[merchantId]"
   const actor = await pageActor();
   const id = merchantId.safeParse((await params).merchantId);
   if (!id.success) notFound();
-  const merchant = await readMerchant(db(), actor, id.data).catch((error: unknown) => {
+  const merchant = await readMerchant(db(), actor, id.data, undefined, true).catch((error: unknown) => {
     if (error instanceof AccessError && error.code === "NOT_FOUND") notFound();
     throw error;
   });
-  const program = await readProgram(db(), actor, id.data);
+  const [rights] = await db().$queryRaw<{ok:boolean}[]>`SELECT public.shop_writable(${id.data}::uuid) AS ok`;
   const summary = merchant.role === "OWNER" ? await report(db(), actor, merchant.id) : null;
   const log = summary && await activity(db(), actor, merchant.id, { day: summary.day });
+  if (!rights?.ok) return <main className="workspace frame">
+    <Link href="/app">{ary.merchants}</Link><h1>{merchant.name}</h1>
+    <p className="warning">{ary.errors.SHOP_RESTRICTED} <Link href="/contact">تواصل معانا</Link></p>
+    {summary && log && <Dashboard readOnly shop={merchant.id} initial={summary} log={log} />}
+  </main>;
+  const program = await readProgram(db(), actor, id.data);
   return <main className="workspace frame">
     <Link className="back" href="/app"><ArrowRight size={20} aria-hidden />{ary.merchants}</Link>
     <ProgramEditor merchant={merchant} program={program} origin={runtimeSettings().APP_ORIGIN}>

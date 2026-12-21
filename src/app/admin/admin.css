@@ -1,0 +1,260 @@
+.platform {
+  display: grid;
+  grid-template-columns: 246px minmax(0, 1fr);
+  min-height: 100dvh;
+  background: #f5f7f3;
+  font:
+    500 15px/1.55 Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.platform aside {
+  background: var(--ink);
+  color: white;
+  padding: 24px 18px;
+}
+.platform aside b {
+  font-size: 27px;
+  letter-spacing: -1px;
+}
+.platform aside b span {
+  color: var(--action);
+}
+.platform nav {
+  display: grid;
+  gap: 5px;
+  margin-top: 36px;
+}
+.platform nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: white;
+  padding: 13px;
+  border-radius: 12px;
+}
+.platform aside button {
+  color: white;
+}
+.platform [aria-current="page"] {
+  background: var(--action);
+  color: var(--ink);
+  border-radius: 10px;
+}
+.platform.compact {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.platform.compact nav,
+.platform.compact aside b {
+  display: none;
+}
+.platform main {
+  min-width: 0;
+  width: min(1150px, 94%);
+  margin: 36px auto 80px;
+}
+.platform h2 {
+  font-size: 18px;
+  margin: 20px 0 10px;
+}
+.platform article h2:first-child {
+  margin-top: 0;
+}
+.platform h1 {
+  margin: 4px 0 20px;
+  letter-spacing: -1px;
+}
+.platform article,
+.platform dialog {
+  background: white;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  margin-block: 12px;
+  color: var(--ink);
+}
+.platform dialog {
+  width: min(470px, 95%);
+  margin: auto;
+}
+.platform dialog::backdrop {
+  background: #04281e96;
+}
+.platform .bar,
+.platform .filters,
+.platform form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.platform .bar {
+  justify-content: space-between;
+}
+.platform .filters {
+  margin-block: 12px;
+}
+.platform .filters a {
+  padding: 9px;
+}
+.platform .filters button,
+.platform .apply {
+  background: var(--ink);
+  color: white;
+  border-radius: 10px;
+  padding: 9px 15px;
+  font-size: 14px;
+}
+.platform .filters .apply:not(:first-child) {
+  background: var(--mint);
+  color: var(--ink);
+}
+.platform input,
+.platform textarea,
+.platform select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 10px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #92a99e;
+  border-radius: 9px;
+}
+.platform dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.platform label {
+  display: grid;
+  gap: 5px;
+  font-weight: bold;
+}
+.platform small {
+  display: block;
+  font-size: 13px;
+  margin-block: 5px;
+}
+.platform em {
+  font: 700 13px Arial;
+  background: var(--mint);
+  padding: 7px 12px;
+  border-radius: 22px;
+}
+.platform [role="alert"] {
+  color: var(--error);
+}
+.platform .tiles,
+.platform .duo {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
+}
+.platform .tiles article {
+  margin: 0;
+  padding: 16px;
+}
+.platform .tiles b {
+  display: block;
+  font-size: 31px;
+}
+.platform .accent article {
+  background: var(--ink);
+  color: white;
+}
+.platform .accent b {
+  color: var(--action);
+}
+.platform .trend {
+  overflow: auto;
+  max-height: 340px;
+}
+.platform table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  text-align: left;
+}
+.platform th,
+.platform td {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.platform th {
+  position: sticky;
+  top: 0;
+  background: white;
+}
+.platform meter {
+  width: 55%;
+  min-width: 46px;
+}
+@media (max-width: 800px) {
+  .platform,
+  .platform.compact {
+    display: block;
+  }
+  .platform aside {
+    padding: 8px 16px;
+  }
+  .platform.compact aside b {
+    display: block;
+  }
+  .platform nav {
+    margin: 4px 0;
+    grid-template-columns: 1fr 1fr;
+  }
+  .platform nav a {
+    padding: 8px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .platform main {
+    margin: 20px auto;
+  }
+  .platform article {
+    padding: 14px;
+  }
+  .platform .duo {
+    display: block;
+  }
+}
+
+@media (max-width: 540px) {
+  .platform .trend th,
+  .platform .trend td {
+    font-size: 12px;
+    padding: 6px 3px;
+  }
+  .platform .trend meter {
+    display: none;
+  }
+  .platform .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+  .platform .tiles article:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .platform input,
+  .platform select,
+  .platform textarea {
+    font-size: 16px;
+  }
+}
+.platform nav a:hover:not([aria-current]) {
+  background: var(--ink-hover);
+}
+.platform dialog input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ink);
+}
+.platform dialog label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+.platform button:hover:not(:disabled) {
+  text-decoration: underline;
+}

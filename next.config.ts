@@ -13,7 +13,7 @@ const config: NextConfig = {
         { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
       ],
     }, {
-      source: "/card/:path*",
+      source: "/:area(admin|api/admin|card)/:path*",
       headers: [
         { key: "Cache-Control", value: "private, no-store" },
         { key: "Referrer-Policy", value: "no-referrer" },

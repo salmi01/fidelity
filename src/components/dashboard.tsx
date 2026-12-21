@@ -11,9 +11,9 @@ import { requestData, errorText } from "./management-api";
 const t = ary.dashboard;
 const metrics = [["cards", CreditCard], ["visits", CirclePlus], ["rewards", Gift]] as const;
 type Target = { id: string; suffix: string };
-type Props = { shop: string; initial: Report; log: Activity };
+type Props = { readOnly?:boolean; shop: string; initial: Report; log: Activity };
 
-export function Dashboard({ shop, initial, log }: Props) {
+export function Dashboard({ readOnly=false, shop, initial, log }: Props) {
   const [report, setReport] = useState(initial);
   const [activity, setActivity] = useState(log);
   const [issued, setIssued] = useState(false);
@@ -74,7 +74,7 @@ export function Dashboard({ shop, initial, log }: Props) {
   return <section className="management dashboard" aria-label={t.title}>
     <div className="manage-bar">
       <h2>{t.title}</h2>
-      <Link className="btn team-link" href={"/app/" + shop + "/team"}><Users aria-hidden size={20} />{ary.team.title}</Link>
+      {!readOnly&&<Link className="btn team-link" href={"/app/" + shop + "/team"}><Users aria-hidden size={20} />{ary.team.title}</Link>}
     </div>
     <div className="manage-bar day-picker">
       <input type="date" dir="ltr" aria-label={t.day} min="1900-01-01" max={report.today} value={report.day}
@@ -107,7 +107,7 @@ export function Dashboard({ shop, initial, log }: Props) {
           {row.kind !== "ISSUED" && row.corrected && <small> · {t.corrected}</small>}
           <small className="row-meta"><bdi dir="ltr">•••• {row.suffix}</bdi> · <bdi dir="ltr">{time.format(new Date(row.createdAt))}</bdi></small>
         </div>
-        {row.blocked ? <small>{t.blocked}</small> :
+        {row.blocked ? <small>{t.blocked}</small> : readOnly?null:
           <button className="danger" disabled={busy} onClick={() => {
             setError(""); setTarget({ id, suffix: row.suffix }); dialog.current?.showModal();
           }}>{t.block}</button>}

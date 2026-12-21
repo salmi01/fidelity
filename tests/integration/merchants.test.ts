@@ -364,3 +364,125 @@ it("compte deux journées locales, exclut les corrections et bloque toutes les s
     await expect(recoverCard(db, issued.recovery)).rejects.toThrow("RECOVERY_INVALID");
   }
 }, 30000);
+
+it("admin valide un compte vierge et applique un plafond atomique",async()=>{
+ const {mutate}=await import("../../src/modules/admin/mutations");
+ const platform=openDatabase(localDatabase(process.env.ADMIN_DATABASE_URL,true));
+ const target="user_quotaTest";
+ try{
+  await mutate({db:platform,actor:"user_admin"},{kind:"pilot",target,enabled:true,reason:"Premier commerce"});
+  const results=await Promise.allSettled([createMerchant(db,target,input),createMerchant(db,target,input)]);
+  expect(results.filter(x=>x.status==="fulfilled")).toHaveLength(1);
+  expect(await platform.platformAudit.count({where:{target}})).toBe(1);
+  await expect(platform.platformAudit.deleteMany({where:{target}})).rejects.toThrow();
+  await expect(db.platformAudit.findMany()).rejects.toThrow();
+  const ctx = {db:platform,actor:"user_admin"};
+  const reason = "Ajustement de plafond";
+  const first = await platform.membership.findFirstOrThrow({where:{clerkUserId:target,role:"OWNER"}});
+  await mutate(ctx,{kind:"shop",target:first.merchantId,enabled:false,reason});
+  await expect(createMerchant(db,target,input)).rejects.toThrow("QUOTA_REACHED");
+  await admin.membership.create({data:{merchantId:a.id,clerkUserId:target,role:"STAFF"}});
+  await mutate(ctx,{kind:"quota",target,quota:2,reason});
+  await createMerchant(db,target,input);
+  await mutate(ctx,{kind:"quota",target,quota:1,reason});
+  expect(await platform.membership.count({where:{clerkUserId:target,role:"OWNER"}})).toBe(2);
+  await expect(createMerchant(db,target,input)).rejects.toThrow("QUOTA_REACHED");
+ }finally{await platform.$disconnect()}
+});
+
+it("cumule les restrictions, conserve les lectures et recalcule les indicateurs",async()=>{
+ const {mutate}=await import("../../src/modules/admin/mutations");
+ const {metrics}=await import("../../src/modules/admin/metrics");
+ const {localDay,shift}=await import("../../src/modules/admin/calendar");
+ const platform=openDatabase(localDatabase(process.env.ADMIN_DATABASE_URL,true));
+ const ctx={db:platform,actor:"user_admin"};
+ const reason="Essai technique";
+ const shop=await createMerchant(db,a.owner,input);
+ const target=shop.id;
+ const fields={title:"Programme",color:"#112233",threshold:2,rewardLabel:"Café"};
+ const user="user_teamLocal";
+ const today=localDay();
+ try{
+  await changeProgram(db,a.owner,target,{kind:"edit",fields});
+  await changeProgram(db,a.owner,target,{kind:"activate",fields});
+  await admin.membership.create({data:{merchantId:target,clerkUserId:user,role:"STAFF"}});
+  const {cardId,session}=await issueCard(db,shop.slug);
+  const earn=(actor:string)=>operate(db,actor,target,crypto.randomUUID(),{kind:"EARN",cardId,expectedVersion:0});
+  await mutate(ctx,{kind:"suspend",target:user,enabled:true,reason});
+  await expect(earn(user)).rejects.toThrow("ACCOUNT_SUSPENDED");
+  const visit=await earn(a.owner);
+  const visits=async()=> (await metrics(platform,today,today,new Map([[a.owner,Date.now()]]))).series[0]!.visits;
+  const initial=await visits();
+  const reverse=()=>operate(db,a.owner,target,crypto.randomUUID(),{kind:"REVERSE",operationId:visit.operationId,reason,expectedVersion:1});
+  await mutate(ctx,{kind:"shop",target,enabled:false,reason});
+  await expect(issueCard(db,shop.slug)).rejects.toThrow();
+  expect((await webCard(db,cardId,session,"x".repeat(64))).balance).toBe(1);
+  expect((await report(db,a.owner,target)).visits).toBe(1);
+  await expect(reverse()).rejects.toThrow("SHOP_RESTRICTED");
+  await admin.subscription.update({where:{merchantId:target},data:{suspended:true}});
+  await mutate(ctx,{kind:"shop",target,enabled:true,reason});
+  await expect(reverse()).rejects.toThrow("SHOP_RESTRICTED");
+  await mutate(ctx,{kind:"suspend",target:user,enabled:false,reason});
+  await expect(earn(user)).rejects.toThrow("SHOP_RESTRICTED");
+  await admin.subscription.update({where:{merchantId:target},data:{suspended:false,trial:true,
+    starts:new Date(shift(today,-5)),ends:new Date(shift(today,-1))}});
+  await expect(issueCard(db,shop.slug)).rejects.toThrow();
+  await expect(operate(db,user,target,crypto.randomUUID(),{kind:"REDEEM",cardId,expectedVersion:1})).rejects.toThrow("SHOP_RESTRICTED");
+  await admin.subscription.update({where:{merchantId:target},data:{ends:new Date(today)}});
+  await reverse();
+  expect(await visits()).toBe(initial-1);
+ }finally{await platform.$disconnect()}
+},30000);
+
+it("encaisse une seule fois, empêche les écrasements et annule la transaction en cas de panne",async()=>{
+ const {bill}=await import("../../src/modules/admin/billing");
+ const {coverage}=await import("../../src/modules/admin/terms");
+ const {localDay,shift}=await import("../../src/modules/admin/calendar");
+ const platform=openDatabase(localDatabase(process.env.ADMIN_DATABASE_URL,true));
+ const ctx={db:platform,actor:"user_admin"};
+ const today=localDay();
+ const shop=await createMerchant(db,a.owner,input);
+ const target=shop.id;
+ const common={target,today,reason:"Renouvellement"};
+ const where={merchantId:target};
+ const current=()=>platform.subscription.findUniqueOrThrow({where});
+ const payment=(revision:number,ends:string|null)=>({...common,kind:"payment" as const,revision,amount:12345,
+    method:"Espèces" as const,paidOn:today,key:crypto.randomUUID(),months:1,resume:today,...coverage(ends,today,1,today)});
+ try{
+  expect(await current()).toMatchObject({plan:"Pilote",ends:null,price:0});
+  await bill(ctx,{...common,kind:"pause",enabled:true,revision:0});
+  const p=payment(1,null);
+  await Promise.all([bill(ctx,p),bill(ctx,p)]);
+  const first=await current();
+  expect(first.suspended).toBe(true);
+  expect(first.revision).toBe(2);
+  expect(await platform.payment.count({where})).toBe(1);
+  await expect(bill(ctx,{...p,amount:555})).rejects.toThrow("KEY_REUSED");
+  const p2=payment(2,p.end);
+  expect(p2.start).toBe(shift(p.end,1));
+  await bill(ctx,p2);
+  const reversal={...common,kind:"correct" as const,key:crypto.randomUUID(),original:p.key,restore:true,revision:3};
+  await expect(bill(ctx,reversal)).rejects.toThrow("STALE_CARD");
+  await bill(ctx,{...reversal,restore:false});
+  expect((await current()).ends).toEqual(new Date(p2.end));
+  expect((await platform.payment.aggregate({where,_sum:{amount:true}}))._sum.amount).toBe(p2.amount);
+  await bill(ctx,{...reversal,original:p2.key,revision:4,key:crypto.randomUUID()});
+  expect((await current()).ends).toEqual(new Date(p.end));
+  await bill(ctx,{...common,kind:"pause",enabled:false,revision:5});
+  expect((await current()).ends).toEqual(new Date(p.end));
+  await admin.$executeRawUnsafe("REVOKE INSERT ON platform_audit FROM dima_platform");
+  try{
+    await expect(bill(ctx,payment(6,p.end))).rejects.toThrow();
+    expect((await current()).revision).toBe(6);
+    expect(await platform.payment.count({where})).toBe(4);
+  }finally{await admin.$executeRawUnsafe("GRANT INSERT ON platform_audit TO dima_platform")}
+  const trial = {plan:"Standard" as const,price:9900,trial:true,starts:shift(today,-10),ends:shift(today,-2)};
+  await bill(ctx,{...common,kind:"contract",revision:6,terms:trial});
+  const late = payment(7,trial.ends);
+  await bill(ctx,late);
+  expect(await current()).toMatchObject({trial:false,starts:new Date(today),ends:new Date(late.end)});
+  await bill(ctx,{...common,kind:"contract",revision:8,terms:{...trial,trial:false,price:14500,starts:today,ends:late.end}});
+  expect(await platform.payment.findUniqueOrThrow({where:{id:late.key}})).toMatchObject({amount:12345,price:9900});
+  expect((await current()).price).toBe(14500);
+ }finally{await platform.$disconnect()}
+},30000);

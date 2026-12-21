@@ -63,6 +63,9 @@ export async function operate(db: Database, actor: string, merchantId: string, k
     reverse ? input.operationId : input.cardId, input.expectedVersion, reason,
     input.kind === "EARN" && !!input.confirmRecent]));
   const execute = (collision: boolean) => asActor(db, actor, async (tx) => {
+    const [rights] = await tx.$queryRaw<{ok:boolean}[]>`
+      SELECT public.shop_writable(id) AS ok FROM merchants WHERE id=${merchantId}::uuid`;
+    if (rights && !rights.ok) throw new AccessError("SHOP_RESTRICTED");
     const target = reverse ? await tx.operation.findFirst({
       where: { merchantId, id: input.operationId }, select: { cardId: true },
     }) : input;

@@ -67,14 +67,14 @@ export function report(db: Database, actor: string, shop: string, filter: Filter
     const period = await bounds(tx, timezone, filter.day);
     return { day: period.day, today: period.today, timezone, ...await totals(tx, shop, period),
       issued: await cards(tx, shop, period, filter.after) };
-  });
+  }, true);
 }
 
 export function activity(db: Database, actor: string, shop: string, filter: Filter = {}) {
   return asOwner(db, actor, shop, async (tx, timezone) => {
     const period = await bounds(tx, timezone, filter.day);
     return { day: period.day, ...await movements(tx, shop, period, filter.after) };
-  });
+  }, true);
 }
 export type Report = Awaited<ReturnType<typeof report>>;
 export type Activity = Awaited<ReturnType<typeof activity>>;
