@@ -2,14 +2,37 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { Database } from "../../server/database";
 import { digest, signedQr } from "../cards/crypto";
 import { AccessError } from "../merchants/errors";
-import { type WalletCard, type WalletProvider, WalletError } from "./provider";
+import { type WalletCard, type WalletDesign, type WalletProvider, WalletError } from "./provider";
 
-type Job = WalletCard & { leaseToken: string; deactivate: boolean };
+type Job = WalletCard & { leaseToken: string; deactivate: boolean; classReady: boolean };
+type DesignJob = WalletDesign & { leaseToken: string; revision: number; issuer: string };
 type Status = "STALE" | "QUEUED" | "DONE" | "FAILED" | "RETRY";
 type Pass = { externalId: string; state: "PENDING" | "ACTIVE" | "INACTIVE" };
 
 export function claim(db: Database, target: string | null) {
-  return db.$queryRaw<Job[]>`SELECT * FROM public.wallet_claim_display(${target}::uuid)`;
+  return db.$queryRaw<Job[]>`SELECT * FROM public.wallet_claim_branded(${target}::uuid)`;
+}
+
+export async function claimDesign(db: Database, programId: string | null) {
+  const [job] = await db.$queryRaw<DesignJob[]>`SELECT * FROM public.claim_design(${programId}::uuid)`;
+  return job;
+}
+
+export async function deliverDesign(db: Database, provider: WalletProvider, job: DesignJob,
+  signal = AbortSignal.timeout(9000)) {
+  let failure: string | null = null;
+  try {
+    if (job.issuer !== provider.issuer) throw new WalletError("CONFIG");
+    await provider.syncDesign(job, signal);
+  } catch (error) {
+    failure = error instanceof WalletError ? error.code : "NETWORK";
+  }
+  const [row] = await db.$queryRaw<{status: Status}[]>`
+    SELECT public.finish_design(${job.programId}::uuid,${job.leaseToken}::uuid,
+      ${job.revision}::int,${failure}::text) AS status`;
+  if (!row) throw new WalletError("REMOTE");
+  if (failure) console.error({ code: "WALLET_DESIGN", status: row.status, failure });
+  return row.status;
 }
 
 export async function deliver(db: Database, provider: WalletProvider, key: string, job: Job) {
@@ -19,7 +42,13 @@ export async function deliver(db: Database, provider: WalletProvider, key: strin
     // Le délai couvre OAuth et tous les appels restants, sous le bail de 60 secondes.
     const signal = AbortSignal.timeout(9000);
     if (job.deactivate) await provider.deactivate(job.externalId, signal);
-    else await provider.syncCard(job, signedQr(job, key), signal);
+    else {
+      if (job.pending && !job.classReady) {
+        const design = await claimDesign(db, job.programId);
+        if (!design || await deliverDesign(db, provider, design, signal) !== "DONE") throw new WalletError("REMOTE");
+      }
+      await provider.syncCard(job, signedQr(job, key), signal);
+    }
   } catch (error) {
     failure = error instanceof WalletError ? error.code : "NETWORK";
   }
@@ -33,11 +62,16 @@ export async function deliver(db: Database, provider: WalletProvider, key: strin
 
 export async function synchronize(db: Database, provider: WalletProvider, key: string) {
   const start = Date.now();
-  const jobs = await claim(db, null);
-  const outcomes = await Promise.allSettled(jobs.map(job => deliver(db, provider, key, job)));
+  const [jobs, design, cleaned] = await Promise.all([
+    claim(db, null), claimDesign(db, null), db.$queryRaw<{removed:number}[]>`SELECT public.clean_logos() AS removed`,
+  ]);
+  const tasks = jobs.map(job => deliver(db, provider, key, job));
+  if (design) tasks.push(deliverDesign(db, provider, design));
+  const outcomes = await Promise.allSettled(tasks);
   const counts = { DONE: 0, QUEUED: 0, STALE: 0, FAILED: 0, RETRY: 0, ERROR: 0 };
   for (const result of outcomes) counts[result.status === "fulfilled" ? result.value : "ERROR"]++;
-  return { durationMs: Date.now() - start, jobs: jobs.length, ...counts };
+  return { durationMs: Date.now() - start, jobs: tasks.length, designs: Number(!!design),
+    cleaned: cleaned[0]?.removed ?? 0, ...counts };
 }
 
 export async function saveCard(db: Database, provider: WalletProvider, key: string, cardId: string, session: string) {

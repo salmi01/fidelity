@@ -1,16 +1,42 @@
 import { z } from "zod";
 import { merchantName } from "../merchants/input";
 
+export const sectors = ["cafe", "snack", "restaurant", "barber", "beauty", "wash", "bakery", "clothing", "perfume", "general"] as const;
+export const icons = ["cup", "burger", "utensils", "scissors", "flower", "car", "croissant", "hanger", "bottle", "gift"] as const;
+export type Sector = typeof sectors[number];
+export type Stamp = typeof icons[number];
+export const maxLogoBytes = 2 * 1024 * 1024;
+export const hexColor = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 export const programFields = z.strictObject({
   title: merchantName.max(60),
-  color: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+  color: hexColor,
   rewardLabel: merchantName,
   threshold: z.number().int().min(2).max(100),
 });
-export const programPatch = programFields.partial().refine((v) => Object.keys(v).length > 0);
+const identity = {
+  sector: z.enum(sectors).nullable(),
+  icon: z.enum(icons).nullable(),
+  logoId: z.uuid().nullable(),
+};
+const revision = z.number().int().nonnegative().max(2147483647);
+export const programPatch = programFields.extend(identity).partial().extend({
+  revision, merchantName: merchantName.optional(),
+  logo: z.string().max(4 * Math.ceil(maxLogoBytes / 3) + 24).optional(),
+}).refine(v => Object.keys(v).length > 1 && !(v.logo !== undefined && v.logoId !== undefined));
+export const confirmation = programFields.extend({
+  revision, sector: identity.sector.default(null), icon: identity.icon.default(null),
+  logoId: identity.logoId.default(null),
+});
 
 export type ProgramFields = z.infer<typeof programFields>;
+export type Design = { icon: Stamp | null; logoId: string | null };
+export type SyncState = "DISABLED" | "UNISSUED" | "PENDING" | "RETRY" | "FAILED" | "SYNCED";
 export type Program = {
   [K in keyof ProgramFields]: ProgramFields[K] | null;
-} & { status: "ACTIVE" | "DRAFT" };
-export type Offer = ProgramFields & { programId: string; merchantName: string };
+} & Design & {
+  merchantName: string; sector: Sector | null; revision: number;
+  status: "ACTIVE" | "DRAFT"; sync: SyncState;
+};
+export type Offer = ProgramFields & Design & { programId: string; merchantName: string };
+
+export const logoPath = (id: string) => "/brand/logos/" + id + ".png";

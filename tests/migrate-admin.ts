@@ -24,13 +24,26 @@ export async function verifyMigration(connection: string) {
           UPDATE merchants SET status='SUSPENDED' WHERE slug='salon';
         `);
       }
+      if (folder.endsWith("00100_personnalisation")) {
+        await client.query(`
+          INSERT INTO card_sessions(session_hash,merchant_id,card_id,expires_at)
+          SELECT repeat('c',64),merchant_id,id,now()+interval '1 day' FROM cards;
+          INSERT INTO wallet_passes(merchant_id,card_id,provider,external_id,state,synced_version)
+          SELECT merchant_id,id,'GOOGLE','123.dima_card_'||id,'ACTIVE',version FROM cards;
+        `);
+      }
       await client.query(readFileSync("prisma/migrations/" + folder + "/migration.sql", "utf8"));
     }
     const [{ ok }] = (
       await client.query(`SELECT
       (SELECT count(*)=2 FROM subscriptions WHERE plan='Pilote' AND ends IS NULL AND price=0)
       AND (SELECT status='SUSPENDED' FROM merchants WHERE slug='salon')
-      AND (SELECT count(*)=2 FROM programs WHERE threshold=5 AND status='ACTIVE')
+      AND (SELECT count(*)=2 FROM programs WHERE threshold=5 AND status='ACTIVE' AND revision=0 AND color='#345678'
+        AND icon IS NULL AND logo_id IS NULL AND sector IS NULL)
+      AND (SELECT count(*)=2 FROM wallet_designs WHERE target_revision=0)
+      AND (SELECT legacy_title='Test' AND state='ACTIVE' FROM wallet_passes)
+      AND (SELECT count(*)=1 FROM web_design((SELECT id FROM cards),repeat('c',64))
+        WHERE balance=3 AND title='Test' AND "logoId" IS NULL)
       AND (SELECT balance=3 FROM cards)
       AND (SELECT quota=2 FROM platform_users WHERE user_id='user_before')
       AND (SELECT enabled FROM pilot_access WHERE clerk_user_id='user_before') AS ok`)

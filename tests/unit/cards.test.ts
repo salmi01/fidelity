@@ -28,6 +28,6 @@ it("accepte les libellés mixtes et refuse les champs réservés ou incohérents
   expect(programFields.safeParse({ title: "كارط", threshold: 2, color: "#00ffAB", rewardLabel: "Café فابور" }).success).toBe(true);
   for (const input of [{}, { threshold: 1 }, { threshold: 101 }, { threshold: 2.3 }, { threshold: "4" },
     { status: "ACTIVE" }, { color: "url(x)" }, { rewardLabel: " " }]) {
-    expect(programPatch.safeParse(input).success).toBe(false);
+    expect(programPatch.safeParse({ revision: 0, ...input }).success).toBe(false);
   }
 });

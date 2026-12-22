@@ -1,3 +1,7 @@
+export type WalletDesign = {
+  programId: string; merchantName: string; title: string; color: string; logoId: string | null;
+};
+
 export type WalletCard = {
   merchantId: string; cardId: string; programId: string; merchantName: string;
   title: string; color: string; rewardLabel: string; threshold: number;
@@ -8,6 +12,7 @@ export type WalletCard = {
 export interface WalletProvider {
   readonly issuer: string;
   createSaveLink(externalId: string): string;
+  syncDesign(design: WalletDesign, signal: AbortSignal): Promise<void>;
   syncCard(card: WalletCard, qr: string, signal: AbortSignal): Promise<void>;
   deactivate(externalId: string, signal: AbortSignal): Promise<void>;
 }

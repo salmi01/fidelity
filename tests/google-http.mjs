@@ -9,7 +9,7 @@ globalThis.fetch = async (input, options) => {
   if (url.href === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "fake" });
   if (url.origin === "https://walletobjects.googleapis.com") {
     const method = options?.method ?? input.method;
-    return Response.json({}, { status: method === "PATCH" ? 404 : 200 });
+    return Response.json({}, { status: method === "POST" ? 200 : 404 });
   }
   if (!["127.0.0.1", "localhost"].includes(url.hostname)) throw new Error("External network disabled");
   return localFetch(input, options);

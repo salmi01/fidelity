@@ -42,6 +42,7 @@ model Merchant {
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   memberships  Membership[]
   program      Program?
+  logos        ProgramLogo[]
 
   @@map("merchants")
 }
@@ -81,6 +82,12 @@ model Invitation {
 }
 
 model Program {
+  revision    Int           @default(0)
+  sector      String?
+  icon        String?
+  logoId      String?       @map("logo_id") @db.Uuid
+  logo        ProgramLogo?  @relation(fields: [merchantId, logoId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  design      WalletDesign?
   id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   merchantId  String        @unique @map("merchant_id") @db.Uuid
   merchant    Merchant      @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -95,6 +102,37 @@ model Program {
 
   @@unique([merchantId, id])
   @@map("programs")
+}
+
+model ProgramLogo {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId  String    @map("merchant_id") @db.Uuid
+  merchant    Merchant  @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  png         Bytes
+  published   Boolean   @default(false)
+  retiredAt   DateTime? @map("retired_at") @db.Timestamptz(6)
+  programs    Program[]
+
+  @@unique([merchantId, id])
+  @@index([retiredAt])
+  @@map("program_logos")
+}
+
+model WalletDesign {
+  merchantId     String    @map("merchant_id") @db.Uuid
+  programId      String    @id @map("program_id") @db.Uuid
+  program        Program   @relation(fields: [merchantId, programId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  targetRevision Int       @map("target_revision")
+  syncedRevision Int?      @map("synced_revision")
+  attempts       Int       @default(0)
+  dueAt          DateTime  @default(now()) @map("due_at") @db.Timestamptz(6)
+  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz(6)
+  leaseToken     String?   @map("lease_token") @db.Uuid
+  lastErrorCode  String?   @map("last_error_code")
+
+  @@unique([merchantId, programId])
+  @@index([dueAt])
+  @@map("wallet_designs")
 }
 
 enum CardStatus {
@@ -175,6 +213,7 @@ model CardSession {
 }
 
 model WalletPass {
+  legacyTitle   String?    @map("legacy_title")
   merchantId    String     @map("merchant_id") @db.Uuid
   cardId        String     @map("card_id") @db.Uuid
   provider      String

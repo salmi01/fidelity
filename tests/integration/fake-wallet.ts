@@ -1,9 +1,16 @@
-import { type WalletCard, type WalletProvider, WalletError } from "../../src/modules/wallet/provider";
+import { type WalletCard, type WalletDesign, type WalletProvider, WalletError } from "../../src/modules/wallet/provider";
 
 export class FakeWallet implements WalletProvider {
   readonly issuer = "123456789";
   readonly objects = new Map<string, { balance: number; qr: string; active: boolean }>();
   fail = false;
+  readonly classes = new Map<string, WalletDesign>();
+  designCalls = 0;
+  async syncDesign(design: WalletDesign) {
+    this.designCalls++;
+    if (this.fail) throw new WalletError("REMOTE");
+    this.classes.set(design.programId, design);
+  }
   calls = 0;
   beforeSync?: () => Promise<void>;
 

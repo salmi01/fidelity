@@ -22,6 +22,7 @@ export const statuses = {
   SESSION_INVALID: 401,
   RECOVERY_INVALID: 404,
   INVALID_INPUT: 422,
+  INVALID_LOGO: 422,
   UNEXPECTED: 500,
 } as const;
 

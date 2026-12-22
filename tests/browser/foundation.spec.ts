@@ -136,7 +136,7 @@ function decode(png: Buffer) {
   return result.data;
 }
 
-const fields = { title: "كارط النخيل", rewardLabel: "قهوة فابور", threshold: 10, color: "#006555" };
+const fields = { title: "كارط النخيل", rewardLabel: "قهوة فابور", threshold: 10, color: "#006555", revision: 0 };
 const program = (id: string) => "/api/merchants/" + id + "/program";
 
 test("programme en brouillon et contrôle des rôles", async ({ request }) => {
@@ -197,11 +197,13 @@ test("configuration, affiche, deux commerces, récupération et session limitée
   await page.screenshot({ path: ".qa/active.png", fullPage: true });
 
   const owner = { ...session(a.owner), Origin: origin };
-  expect((await request.patch(program(a.id), { headers: owner, data: { threshold: 5 } })).status()).toBe(409);
-  expect((await request.patch(program(a.id), { headers: owner, data: { title: "قهوة النخيل" } })).status()).toBe(200);
+  const { revision } = await (await request.get(program(a.id), { headers: owner })).json();
+  expect((await request.patch(program(a.id), { headers: owner, data: { threshold: 5, revision } })).status()).toBe(409);
+  expect((await request.patch(program(a.id), { headers: owner, data: { title: "قهوة النخيل", revision } })).status()).toBe(200);
   const body = { headers: { ...session(b.owner), Origin: origin },
     data: { ...fields, title: "كارط الياسمين", threshold: 8, rewardLabel: "كرواصة", color: "#AB315E" } };
   expect((await request.patch(program(b.id), body)).status()).toBe(200);
+  body.data.revision = 1;
   expect((await request.post(program(b.id) + "/activate", body)).status()).toBe(200);
   const client = await browser.newContext({ locale: "fr-FR", viewport: { width: 390, height: 844 } });
   const first = await client.newPage();
@@ -490,6 +492,124 @@ test("rejette les origines étrangères et limite les récupérations invalides"
   expect(limited).toBe(true);
 });
 
+test("modèles, logo privé puis public, conflit visible et aperçu à 360 et 1366 px", async ({page, request}) => {
+  test.setTimeout(90000);
+  const t = ary.program;
+  const headers = { ...session(a.owner), Origin: origin };
+  const shop = await (await request.post("/api/merchants", { headers, data: { name: "Café أطلس" } })).json();
+  const endpoint = program(shop.id);
+  const read = async () => (await request.get(endpoint, { headers })).json();
+  await page.route("https://**", route => route.abort());
+  await page.setExtraHTTPHeaders(session(a.owner));
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/app/" + shop.id);
+  const click = (name:string) => page.getByRole("button", { name, exact:true }).click();
+  const mutations:string[] = [];
+  page.on("request", req => {
+    const url = new URL(req.url());
+    if ((url.origin === origin && url.pathname.startsWith("/api/") && req.method() !== "GET") ||
+      /wallet|googleapis/i.test(url.hostname + url.pathname)) mutations.push(req.method() + " " + url.pathname);
+  });
+  await click(t.sectors.cafe);
+  await expect(page.locator("#threshold")).toHaveValue("9");
+  await expect(page.locator("#reward")).toHaveValue(t.suggestions.cafe);
+  await page.locator("#hex").fill("#623D25");
+  await page.locator("#logo").setInputFiles("public/brand/icon-192.png");
+  await expect(page.locator(".stage .shop-logo")).toBeVisible();
+  await click(t.sectors.snack);
+  await click(t.keepRules);
+  await expect(page.locator("#threshold")).toHaveValue("9");
+  await click(t.sectors.cafe);
+  await click(t.useRules);
+  await page.locator("#hex").fill("#623D25");
+  for (const name of ["Google Wallet","Apple Wallet",t.web]) await click(name);
+  await click(t.samples[0]);
+  await expect(page.locator(".pass-numbers bdi")).toHaveText("0/9");
+  await click(t.samples[2]);
+  await expect(page.getByText(ary.card.available)).toBeVisible();
+  await click(t.samples[1]);
+  expect(mutations).toEqual([]);
+  expect((await read()).revision).toBe(0);
+  await mobile(page);
+  await click(t.draftSave);
+  await expect(page.getByText(t.saved)).toBeVisible();
+  const draft = await read();
+  expect(draft).toMatchObject({ revision:1, status:"DRAFT", color:"#623D25", sector:"cafe", icon:"cup" });
+  const image = "/brand/logos/" + draft.logoId + ".png";
+  expect((await request.get(image)).status()).toBe(404);
+  expect((await request.get(endpoint+"/logo",{headers:session(b.owner)})).status()).toBe(404);
+  await page.reload();
+  await expect(page.locator("#hex")).toHaveValue("#623D25");
+  await expect.poll(() => page.locator(".stage img").evaluate((img:HTMLImageElement) => img.naturalWidth)).toBe(672);
+  await page.evaluate(() => window.scrollTo(0,0));
+  await page.screenshot({path:".qa/lot03-mobile.png",fullPage:true});
+  await page.getByRole("link",{name:t.previewTitle}).click();
+  await expect(page.locator(".stage")).toBeInViewport();
+  await page.locator(".stage").screenshot({path:".qa/lot03-preview.png"});
+  await page.setViewportSize({width:1366,height:950});
+  await mobile(page);
+  await page.evaluate(() => window.scrollTo(0,0));
+  await page.screenshot({path:".qa/lot03-desktop.png"});
+  await click(t.review);
+  expect((await request.patch(endpoint, { headers, data:{revision:1,icon:"gift"} })).status()).toBe(200);
+  await click(t.activate);
+  await expect(page.locator("#designer").getByRole("alert")).toHaveText(ary.errors.PROGRAM_CHANGED);
+  expect((await read()).status).toBe("DRAFT");
+  await click(t.reload);
+  await expect(page.locator(".stamp-options [aria-pressed=true]")).toHaveAttribute("aria-label",t.stamps.gift);
+  await click(t.stamps.cup);
+  await click(t.review);
+  await expect(page.locator("dialog[open]")).toContainText(t.suggestions.cafe);
+  await click(t.activate);
+  await expect(page.locator("#threshold")).toBeDisabled();
+  await expect(page.getByText(t.sync.DISABLED)).toBeVisible();
+  expect((await request.get(image)).headers()["content-type"]).toBe("image/png");
+  await click(t.sectors.barber);
+  await expect(page.locator("#threshold")).toHaveValue("9");
+  await expect(page.locator("#reward")).toHaveValue(t.suggestions.cafe);
+  await click(t.cancel);
+  await expect(page.locator("#hex")).toHaveValue("#623D25");
+  await click(t.reset);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button",{name:t.reset}).click();
+  await expect(page.locator(".stage .shop-logo")).toHaveCount(0);
+  await expect(page.locator("#threshold")).toHaveValue("9");
+  await expect(page.locator("#reward")).toHaveValue(t.suggestions.cafe);
+  await click(t.cancel);
+  await expect(page.locator(".stage .shop-logo")).toBeVisible();
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/join/" + shop.slug);
+  await expect(page.locator(".shop-logo")).toBeVisible();
+  await expect(page.locator(".pass")).toHaveCSS("background-color","rgb(98, 61, 37)");
+  await mobile(page);
+  await page.screenshot({path:".qa/lot03-join.png",fullPage:true});
+  await click(ary.card.join);
+  await expect(page.locator(".personal")).toBeVisible();
+  await expect(page.locator(".shop-logo")).toBeVisible();
+  await mobile(page);
+  expect(decode(await page.locator(".personal svg").first().screenshot())).toMatch(/^dima\.1\./);
+});
+
+test("repli sans logo, titre mixte, grand seuil et couleur claire à 360 px", async ({request,page}) => {
+  const headers = { ...session(a.owner), Origin:origin };
+  const shop = await (await request.post("/api/merchants", {headers,data:{name:"متجر Atlas"}})).json();
+  const path = program(shop.id);
+  const data = { title:"كارط Atlas" + "a".repeat(45), color:"#fffEF2", rewardLabel:"هدية", threshold:100 };
+  expect((await request.patch(path,{headers,data:{...data,revision:0}})).status()).toBe(200);
+  expect((await request.post(path+"/activate",{headers,data:{...data,revision:1}})).status()).toBe(200);
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/join/"+shop.slug);
+  await page.getByRole("button",{name:ary.card.join}).click();
+  await expect(page.locator(".meter")).toBeVisible();
+  await expect(page.locator(".pass h2")).toHaveText(data.title);
+  await expect(page.locator(".pass")).toHaveCSS("color","rgb(0, 0, 0)");
+  await expect(page.locator(".pass-numbers bdi")).toHaveText("0/100");
+  await mobile(page);
+  expect(await page.locator(".pass").evaluate(el => el.scrollWidth<=el.clientWidth)).toBe(true);
+  await page.locator(".pass").screenshot({path:".qa/lot03-100.png",maskColor:"#dfE7E2",
+    mask:[page.locator(".personal"),page.locator(".pass .manual")]});
+});
+
 test("Liste administrateur, pilotage, session ouverte et administration mobile",async ({request,page})=>{
  const admin=session("user_platformAdmin");
  const target="user_noShop";
@@ -560,6 +680,9 @@ test("Liste administrateur, pilotage, session ouverte et administration mobile",
  try{
   const endpoint="/api/merchants/"+a.id;
   for(const actor of [a.owner,a.staff]){
+   const denied=await request.patch(endpoint+"/program",{headers:{...session(actor),Origin:origin},
+     data:{title:"Autre",revision:3}});
+   expect([403,404]).toContain(denied.status());
    const reply=await request.post(endpoint+"/operations",{headers:{...session(actor),Origin:origin,"Idempotency-Key":crypto.randomUUID()},
      data:{kind:"EARN",cardId:crypto.randomUUID(),expectedVersion:0}});
    expect(reply.status()).toBe(403);

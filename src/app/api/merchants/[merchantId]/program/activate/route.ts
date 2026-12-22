@@ -1,6 +1,6 @@
 import { AccessError } from "@/modules/merchants/errors";
 import { merchantId } from "@/modules/merchants/input";
-import { programFields } from "@/modules/programs/input";
+import { confirmation } from "@/modules/programs/input";
 import { changeProgram } from "@/modules/programs/service";
 import { apiActor } from "@/server/auth";
 import { db } from "@/server/db";
@@ -11,7 +11,7 @@ export function POST(request: Request, context: RouteContext<"/api/merchants/[me
     const actor = await apiActor();
     const id = merchantId.safeParse((await context.params).merchantId);
     if (!id.success) throw new AccessError("NOT_FOUND");
-    const fields = programFields.safeParse(await mutationBody(request));
+    const fields = confirmation.safeParse(await mutationBody(request));
     if (!fields.success) throw new AccessError("INVALID_INPUT");
     return changeProgram(db(), actor, id.data, { kind: "activate", fields: fields.data });
   });
