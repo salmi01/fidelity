@@ -10,6 +10,9 @@ import { blockCard, createInvitation, readTeam, revoke, useInvitation } from "..
 import { report, activity } from "../../src/modules/merchants/report";
 import { claim, deliver, saveCard, synchronize } from "../../src/modules/wallet/service";
 import { FakeWallet } from "./fake-wallet";
+import { claimDesign, deliverDesign } from "../../src/modules/wallet/service";
+import { defaults, modelFields } from "../../src/modules/programs/presentation";
+import { readFileSync } from "node:fs";
 
 const admin = openDatabase(localDatabase(process.env.SEED_DATABASE_URL, true));
 const db = openDatabase(localDatabase(process.env.DATABASE_URL, true));
@@ -102,18 +105,18 @@ it("isole les programmes, fige les règles et protège les accès anonymes", asy
   const fields = { title: "كارط", threshold: 10, color: "#7840dd", rewardLabel: "قهوة" };
   const first = await createMerchant(db, a.owner, input);
   const second = await createMerchant(db, b.owner, input);
-  const edit = { kind: "edit", fields } as const;
+  const edit = { kind: "edit", fields: { ...fields, revision: 0 } } as const;
   await expect(changeProgram(db, a.staff, a.id, edit)).rejects.toMatchObject({ code: "FORBIDDEN" });
   await expect(readProgram(db, b.owner, first.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(issueCard(db, first.slug)).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(await offer(db, first.slug)).toBeUndefined();
   await changeProgram(db, a.owner, first.id, edit);
-  await expect(changeProgram(db, a.owner, first.id, { kind: "activate", fields: { ...fields, threshold: 4 } }))
+  await expect(changeProgram(db, a.owner, first.id, { kind: "activate", fields: { ...fields, revision: 1, threshold: 4 } }))
     .rejects.toMatchObject({ code: "PROGRAM_CHANGED" });
   const activations = await Promise.allSettled([1, 2].map(() =>
-    changeProgram(db, a.owner, first.id, { kind: "activate", fields })));
+    changeProgram(db, a.owner, first.id, { kind: "activate", fields: { ...fields, revision: 1 } })));
   expect(activations.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-  await expect(changeProgram(db, a.owner, first.id, edit)).rejects.toMatchObject({ code: "PROGRAM_LOCKED" });
+  await expect(changeProgram(db, a.owner, first.id, { kind: "edit", fields: { ...fields, revision: 2 } })).rejects.toMatchObject({ code: "PROGRAM_LOCKED" });
   await expect(admin.program.update({ where: { merchantId: first.id }, data: { threshold: 9 } })).rejects.toThrow();
   const active = await offer(db, first.slug);
   expect(active).toMatchObject(fields);
@@ -146,8 +149,8 @@ it("isole les programmes, fige les règles et protège les accès anonymes", asy
 it("sérialise les passages, cadeaux et corrections sans franchir les limites du commerce", async () => {
   const shop = await createMerchant(db, a.owner, input);
   const fields = { title: "كارط", threshold: 10, color: "#7840dd", rewardLabel: "قهوة" };
-  await changeProgram(db, a.owner, shop.id, { kind: "edit", fields });
-  await changeProgram(db, a.owner, shop.id, { kind: "activate", fields });
+  await changeProgram(db, a.owner, shop.id, { kind: "edit", fields: { ...fields, revision: 0 } });
+  await changeProgram(db, a.owner, shop.id, { kind: "activate", fields: { ...fields, revision: 1 } });
   await admin.membership.createMany({ data: [a.staff, "user_staffTwo"].map(clerkUserId =>
     ({ merchantId: shop.id, clerkUserId, role: "STAFF" as const })) });
   const issued = await issueCard(db, shop.slug);
@@ -207,8 +210,8 @@ it("sérialise les passages, cadeaux et corrections sans franchir les limites du
 it("isole Wallet, résiste aux pannes et converge vers le dernier solde avant désactivation", async () => {
   const shop = await createMerchant(db, a.owner, input);
   const fields = { title: "كارط", threshold: 2, color: "#7840dd", rewardLabel: "قهوة" };
-  await changeProgram(db, a.owner, shop.id, { kind: "edit", fields });
-  await changeProgram(db, a.owner, shop.id, { kind: "activate", fields });
+  await changeProgram(db, a.owner, shop.id, { kind: "edit", fields: { ...fields, revision: 0 } });
+  await changeProgram(db, a.owner, shop.id, { kind: "activate", fields: { ...fields, revision: 1 } });
   const { cardId, session } = await issueCard(db, shop.slug);
   const other = await issueCard(db, shop.slug);
   const key = "a".repeat(64);
@@ -292,6 +295,121 @@ it("isole Wallet, résiste aux pannes et converge vers le dernier solde avant d�
   expect(wallet.objects.size).toBe(2);
 }, 30000);
 
+const logo = "data:image/png;base64," + readFileSync("public/brand/icon-192.png").toString("base64");
+const coffee = { title: "Café أطلس", color: "#673F2A", rewardLabel: "قهوة فابور", threshold: 5 };
+
+it("refuse les écritures partielles et l’accès aux logos des autres commerces", async () => {
+  const shop = await createMerchant(db, a.owner, input);
+  const other = await createMerchant(db, b.owner, input);
+  const first = await changeProgram(db, b.owner, other.id, { kind:"edit", fields:{ ...coffee, logo, revision:0 } });
+  expect(first.logoId).toBeTruthy();
+  const before = await readProgram(db, a.owner, shop.id);
+  const mutate = (fields:object) => changeProgram(db, a.owner, shop.id, { kind:"edit",
+    fields:{ revision:0, merchantName:"Changement", ...coffee, ...fields } });
+  await expect(mutate({ logoId:first.logoId })).rejects.toThrow("INVALID_LOGO");
+  await expect(mutate({ logo, color:"blue" })).rejects.toThrow("INVALID_INPUT");
+  await expect(mutate({ logo:"https://example.org" })).rejects.toThrow("INVALID_LOGO");
+  await expect(db.programLogo.findMany()).rejects.toThrow();
+  await expect(db.walletDesign.findMany()).rejects.toThrow();
+  await admin.subscription.update({ where:{merchantId:shop.id}, data:{ suspended:true } });
+  await expect(readProgram(db,a.owner,shop.id)).rejects.toThrow("SHOP_RESTRICTED");
+  await expect(mutate({ logo })).rejects.toThrow("SHOP_RESTRICTED");
+  await admin.subscription.update({ where:{merchantId:shop.id}, data:{ suspended:false } });
+  expect(await readProgram(db,a.owner,shop.id)).toEqual(before);
+  expect(await admin.programLogo.count({where:{merchantId:shop.id}})).toBe(0);
+  const race = await Promise.allSettled([mutate({logo}),mutate({logo})]);
+  expect(race.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  expect(await admin.programLogo.count({where:{merchantId:shop.id}})).toBe(1);
+  const draft = await readProgram(db,a.owner,shop.id);
+  await expect(changeProgram(db,a.owner,shop.id,{kind:"activate",fields:{...coffee,revision:draft.revision}}))
+    .rejects.toThrow("PROGRAM_CHANGED");
+  await changeProgram(db,a.owner,shop.id,{kind:"edit",fields:{revision:draft.revision,logoId:null}});
+  expect(await admin.programLogo.count({where:{merchantId:shop.id}})).toBe(0);
+  expect(await changeProgram(db,a.owner,shop.id,{kind:"edit",fields:{revision:draft.revision+1,merchantName:"Atlas"}}))
+    .toMatchObject({revision:draft.revision+2,merchantName:"Atlas",title:coffee.title});
+},30000);
+
+it("préserve 4/5, le QR et les sessions, regroupe les designs de deux passes et reprend après panne", async () => {
+  const shop = await createMerchant(db,a.owner,input);
+  const change = (fields:object, revision:number) => changeProgram(db,a.owner,shop.id,{kind:"edit",fields:{revision,...fields}});
+  const draft = await change({ ...coffee, merchantName:"Café Atlas", logo },0);
+  await changeProgram(db,a.owner,shop.id,{kind:"activate",fields:{...coffee,revision:1,logoId:draft.logoId}});
+  const one = await issueCard(db,shop.slug);
+  const two = await issueCard(db,shop.slug);
+  const key = "b".repeat(64);
+  const wallet = new FakeWallet();
+  const sync = () => synchronize(db,wallet,key);
+  const earn = (expectedVersion:number) => operate(db,a.owner,shop.id,crypto.randomUUID(),
+    {kind:"EARN",cardId:one.cardId,expectedVersion,confirmRecent:true});
+  const read = (session = one.session) => webCard(db,one.cardId,session,key);
+  const state = () => readProgram(db,a.owner,shop.id);
+  const where = { programId: one.programId };
+  const previous = process.env.GOOGLE_WALLET_ENABLED;
+  process.env.GOOGLE_WALLET_ENABLED = "true";
+  try {
+    for (let i=0; i<4; i++) await earn(i);
+    const original = await read();
+    expect(original).toMatchObject({balance:4,remaining:1,logoId:draft.logoId,merchantName:"Café Atlas"});
+    expect((await state()).sync).toBe("UNISSUED");
+    expect((await sync()).jobs).toBe(0);
+    for (const item of [one,two]) await saveCard(db,wallet,key,item.cardId,item.session);
+    expect(wallet.designCalls).toBe(1);
+    expect(wallet.classes.get(one.programId)).toMatchObject({ logoId:draft.logoId, color:coffee.color });
+    expect((await state()).sync).toBe("SYNCED");
+    await expect(change({threshold:9},2)).rejects.toThrow("PROGRAM_LOCKED");
+    await expect(change({rewardLabel:"Autre"},2)).rejects.toThrow("PROGRAM_LOCKED");
+    const next = await change({ ...modelFields("snack",false), logo },2);
+    expect(next.logoId).not.toBe(draft.logoId);
+    expect((await state()).sync).toBe("PENDING");
+    const stale = await claimDesign(db,one.programId);
+    expect(stale?.logoId).toBe(next.logoId);
+    await change(defaults,3);
+    expect(await deliverDesign(db,wallet,stale!)).toBe("QUEUED");
+    expect((await state()).sync).toBe("PENDING");
+    wallet.fail=true;
+    expect(await sync()).toMatchObject({designs:1,RETRY:1});
+    expect((await state()).sync).toBe("RETRY");
+    expect(await read()).toMatchObject({balance:4,qr:original.qr,threshold:5,rewardLabel:coffee.rewardLabel,logoId:null});
+    const restored = await recoverCard(db,one.recovery);
+    expect(await read(restored.session)).toEqual(await read());
+    await admin.programLogo.updateMany({where:{merchantId:shop.id},data:{retiredAt:new Date(0)}});
+    const cleanup = () => db.$queryRaw`SELECT public.clean_logos() AS removed`;
+    expect(await cleanup()).toEqual([{removed:0}]);
+    for (let i=2;i<=5;i++) {
+      await admin.walletDesign.update({where,data:{dueAt:new Date(0)}});
+      await sync();
+    }
+    expect((await state()).sync).toBe("FAILED");
+    const operator = openDatabase(localDatabase(process.env.PILOT_DATABASE_URL,true));
+    try {
+      expect(await operator.$queryRaw`SELECT public.retry_design(${shop.id}::uuid) AS ok`).toEqual([{ok:true}]);
+    } finally { await operator.$disconnect(); }
+    wallet.fail=false;
+    expect(await sync()).toMatchObject({designs:1,DONE:1});
+    expect((await state()).sync).toBe("SYNCED");
+    expect(wallet.classes.get(one.programId)).toMatchObject({logoId:null,color:defaults.color});
+    expect(wallet.classes.size).toBe(1);
+    expect(wallet.calls).toBe(2);
+    expect([...wallet.objects.values()].map(o=>o.balance)).toEqual([4,0]);
+    expect(await cleanup()).toEqual([{removed:2}]);
+    await admin.walletPass.updateMany({where:{cardId:two.cardId},data:{legacyTitle:coffee.title}});
+    await change({title:"Atlas"},4);
+    expect(await sync()).toMatchObject({jobs:1,designs:1});
+    expect((await state()).sync).toBe("PENDING");
+    expect(await sync()).toMatchObject({jobs:1,designs:0});
+    expect((await state()).sync).toBe("SYNCED");
+    expect(wallet.calls).toBe(3);
+    await earn(4);
+    expect(await read()).toMatchObject({balance:5,rewardsAvailable:1,qr:original.qr,lookupCode:original.lookupCode});
+    expect(await sync()).toMatchObject({jobs:1,DONE:1});
+    expect([...wallet.objects.values()].map(o=>o.balance)).toEqual([5,0]);
+  } finally {
+    if (previous===undefined) delete process.env.GOOGLE_WALLET_ENABLED;
+    else process.env.GOOGLE_WALLET_ENABLED=previous;
+  }
+  expect((await state()).sync).toBe("DISABLED");
+},30000);
+
 it("consomme un lien une seule fois, révoque immédiatement et préserve les rôles", async () => {
   const { id } = await createMerchant(db, a.owner, input);
   const invite = () => createInvitation(db, a.owner, id);
@@ -329,8 +447,8 @@ it("compte deux journées locales, exclut les corrections et bloque toutes les s
   const fields = { title: "كارط", threshold: 2, color: "#7840dd", rewardLabel: "قهوة" };
   for (const timezone of ["Africa/Casablanca", "America/New_York"]) {
     const shop = await createMerchant(db, a.owner, { ...input, timezone });
-    await changeProgram(db, a.owner, shop.id, { kind: "edit", fields });
-    await changeProgram(db, a.owner, shop.id, { kind: "activate", fields });
+    await changeProgram(db, a.owner, shop.id, { kind: "edit", fields: { ...fields, revision: 0 } });
+    await changeProgram(db, a.owner, shop.id, { kind: "activate", fields: { ...fields, revision: 1 } });
     const issued = await issueCard(db, shop.slug);
     const { cardId } = issued;
     const second = await recoverCard(db, issued.recovery);
@@ -403,8 +521,8 @@ it("cumule les restrictions, conserve les lectures et recalcule les indicateurs"
  const user="user_teamLocal";
  const today=localDay();
  try{
-  await changeProgram(db,a.owner,target,{kind:"edit",fields});
-  await changeProgram(db,a.owner,target,{kind:"activate",fields});
+  await changeProgram(db,a.owner,target,{kind:"edit",fields:{...fields,revision:0}});
+  await changeProgram(db,a.owner,target,{kind:"activate",fields:{...fields,revision:1}});
   await admin.membership.create({data:{merchantId:target,clerkUserId:user,role:"STAFF"}});
   const {cardId,session}=await issueCard(db,shop.slug);
   const earn=(actor:string)=>operate(db,actor,target,crypto.randomUUID(),{kind:"EARN",cardId,expectedVersion:0});

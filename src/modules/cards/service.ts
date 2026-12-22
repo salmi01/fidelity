@@ -10,7 +10,7 @@ type CardRow = Offer & {
 };
 
 export async function offer(db: Database, slug: string) {
-  const [row] = await db.$queryRaw<Offer[]>`SELECT * FROM public.join_offer(${slug})`;
+  const [row] = await db.$queryRaw<Offer[]>`SELECT * FROM public.join_design(${slug})`;
   return row;
 }
 
@@ -35,7 +35,7 @@ export async function recoverCard(db: Database, secret: string) {
 
 export async function webCard(db: Database, id: string, session: string, key: string) {
   const [row] = await db.$queryRaw<CardRow[]>`
-    SELECT * FROM public.read_web_card(${id}::uuid,${digest(session)})
+    SELECT * FROM public.web_design(${id}::uuid,${digest(session)})
   `;
   if (!row) throw new AccessError("SESSION_INVALID");
   const { merchantId, qrVersion, ...data } = row;

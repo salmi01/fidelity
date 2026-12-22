@@ -20,7 +20,7 @@ export function requireOrigin(request: Request) {
   }
 }
 
-export async function mutationBody(request: Request): Promise<unknown> {
+export async function mutationBody(request: Request, maxBytes = 4096): Promise<unknown> {
   requireOrigin(request);
   const invalid = new AccessError("INVALID_INPUT");
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json" ||
@@ -34,7 +34,7 @@ export async function mutationBody(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 4096) {
+      if (size > maxBytes) {
         await reader.cancel();
         throw invalid;
       }

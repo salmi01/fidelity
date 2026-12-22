@@ -117,7 +117,7 @@ export function CardView({ id, walletEnabled }: { id: string; walletEnabled: boo
     {error && <p role="alert">{error}</p>}
     {message && <p role="status" className={message === t.blockedStorage ? "warning" : undefined}>{message}</p>}
     {!card && <p>{error ? t.access : ary.loading}</p>}
-    {card && <Pass merchantName={card.merchantName} fields={card} card={card}>
+    {card && <Pass fields={card} card={card}>
       <button className="personal" aria-label={t.present} onClick={() => {
         dialog.current?.showModal();
         setPresenting(true);

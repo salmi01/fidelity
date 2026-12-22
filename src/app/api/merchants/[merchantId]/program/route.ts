@@ -1,6 +1,7 @@
 import { AccessError } from "@/modules/merchants/errors";
 import { merchantId } from "@/modules/merchants/input";
-import { programPatch } from "@/modules/programs/input";
+import { maxLogoBytes, programPatch } from "@/modules/programs/input";
+import { limit } from "@/server/rate-limit";
 import { changeProgram, readProgram } from "@/modules/programs/service";
 import { apiActor } from "@/server/auth";
 import { db } from "@/server/db";
@@ -22,8 +23,9 @@ export function PATCH(request: Request, context: Context) {
     const actor = await apiActor();
     const id = merchantId.safeParse((await context.params).merchantId);
     if (!id.success) throw new AccessError("NOT_FOUND");
-    const fields = programPatch.safeParse(await mutationBody(request));
+    const fields = programPatch.safeParse(await mutationBody(request, 4 * Math.ceil(maxLogoBytes / 3) + 4096));
     if (!fields.success) throw new AccessError("INVALID_INPUT");
+    if (fields.data.logo) await limit(request, "logo", actor);
     return changeProgram(db(), actor, id.data, { kind: "edit", fields: fields.data });
   });
 }

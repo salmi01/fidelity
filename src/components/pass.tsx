@@ -1,9 +1,12 @@
 import { Check, QrCode, Store } from "lucide-react";
+import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import type { CSSProperties, ReactNode } from "react";
 import { ary } from "@/i18n/ary";
 import { number, points } from "@/i18n/format";
-import type { ProgramFields } from "@/modules/programs/input";
+import { logoSource, presentation, type Presentation } from "@/modules/programs/presentation";
+import { progress } from "@/modules/cards/progress";
+import { Stamp } from "./stamp";
 import type { WebCard } from "@/modules/cards/service";
 
 const t = ary.card;
@@ -15,7 +18,7 @@ export function theme(color: string) {
     return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
   });
   return {
-    "--tint": color, "--on-tint": .2126 * r + .7152 * g + .0722 * b > .179 ? "#07050f" : "#ffffff",
+    "--tint": color, "--on-tint": .2126 * r + .7152 * g + .0722 * b > .179 ? "#000000" : "#ffffff",
   } as CSSProperties;
 }
 
@@ -24,38 +27,43 @@ export function PersonalQr({ qr }: { qr: string }) {
 }
 
 type Props = {
-  fields: ProgramFields;
-  merchantName: string;
+  fields: Presentation;
   card?: WebCard;
-  preview?: boolean;
+  preview?: { balance: number; logo?: string; format: "web" | "google" | "apple" };
   children?: ReactNode;
 };
 
-export function Pass({ fields, merchantName, card, preview, children }: Props) {
-  const current = card?.current ?? 0;
-  const gifts = card?.rewardsAvailable ?? 0;
-  return <article className="pass" style={theme(fields.color)} aria-label={t.label}>
+export function Pass({ fields: source, card, preview, children }: Props) {
+  const fields = presentation(source);
+  const logo = preview ? preview.logo : logoSource(fields.logoId);
+  const { current, rewardsAvailable: gifts, remaining } = progress(card?.balance ?? preview?.balance ?? 0, fields.threshold);
+  const format = preview?.format ?? "web";
+  const stamps = fields.threshold <= 12 && format === "web";
+  const shown = gifts && !current ? fields.threshold : current;
+  return <article className={"pass pass-" + format} style={theme(fields.color)} aria-label={t.label}>
     <div className="pass-face">
-      <div className="pass-heading" dir="ltr">
-        <Store size={23} aria-hidden /><bdi dir="auto">{merchantName}</bdi>
+      <div className="pass-heading">
+        {logo ? <Image alt="" className="shop-logo" unoptimized src={logo} width={52} height={52} /> :
+          <span className="shop-symbol">{fields.icon ? <Stamp icon={fields.icon} size={26} /> : <Store size={25} aria-hidden />}</span>}
+        <div><bdi dir="auto">{fields.merchantName}</bdi>
+          <h2><bdi dir="auto">{fields.title}</bdi></h2></div>
       </div>
-      {preview && <h2><bdi dir="auto">{fields.title}</bdi></h2>}
       <div className="pass-gift"><bdi dir="auto">{fields.rewardLabel}</bdi></div>
       {gifts > 0 && <div className="earned"><strong>{t.available}</strong>
         <p>{t.gifts} <bdi dir="ltr">{number.format(gifts)}</bdi></p>
       </div>}
-      <p className="remaining">{card ? gifts > 0 ? <>{t.next} · {points(card.remaining)}</>
-        : card.remaining === 1 ? t.one : t.left(points(card.remaining))
-        : t.rule(points(fields.threshold)) + " " + fields.rewardLabel}</p>
-      <div role="progressbar" aria-label={t.balance} aria-valuenow={current}
-        aria-valuemin={0} aria-valuemax={fields.threshold} className={fields.threshold <= 12 ? "stamps" : "meter"}>
-        {fields.threshold <= 12 ? Array.from({ length: fields.threshold }, (_, i) =>
-          <span key={i}>{i < current && <Check size={15} strokeWidth={3} aria-hidden />}</span>)
-          : <div style={{ inlineSize: (100 * current / fields.threshold) + "%" }} />}
+      <p className="remaining">{gifts > 0 ? <>{t.next} · {points(remaining)}</>
+        : remaining === 1 ? t.one : t.left(points(remaining))}</p>
+      <div role="progressbar" aria-label={t.balance} aria-valuenow={shown}
+        aria-valuemin={0} aria-valuemax={fields.threshold} className={stamps ? "stamps" : "meter"}>
+        {stamps ? Array.from({ length: fields.threshold }, (_, i) =>
+          <span key={i} data-filled={i < shown}>{fields.icon ? <Stamp icon={fields.icon} size={16} /> :
+            i < shown && <Check size={15} strokeWidth={3} aria-hidden />}</span>)
+          : <div style={{ inlineSize: (100 * shown / fields.threshold) + "%" }} />}
       </div>
       <div className="pass-numbers">
         <strong>{t.balance}</strong>
-        <bdi dir="ltr">{number.format(current)}/{number.format(fields.threshold)}</bdi>
+        <bdi dir="ltr">{number.format(shown)}/{number.format(fields.threshold)}</bdi>
       </div>
     </div>
     <div className="pass-paper">

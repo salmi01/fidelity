@@ -46,3 +46,13 @@ COMMIT;
 
 GRANT SELECT, UPDATE ON subscriptions TO dima_platform;
 GRANT SELECT, INSERT ON payments TO dima_platform;
+
+BEGIN;
+GRANT UPDATE(sector,icon,logo_id) ON programs TO dima_app;
+GRANT INSERT(id,merchant_id,png) ON program_logos TO dima_app;
+GRANT EXECUTE ON FUNCTION public.can_design(uuid),public.design_access(uuid,text),public.program_logo(uuid),
+  public.join_design(text),public.web_design(uuid,text),public.clean_logos(),public.claim_design(uuid),
+  public.finish_design(uuid,uuid,integer,text),public.wallet_claim_branded(uuid),public.design_state(uuid) TO dima_app;
+GRANT SELECT ON public.design_failures TO dima_operator;
+GRANT EXECUTE ON FUNCTION public.retry_design(uuid) TO dima_operator;
+COMMIT;

@@ -54,7 +54,7 @@ export function Join({ offer, slug }: { offer: Offer; slug: string }) {
 
   return <main className="customer join">
     <h1>{t.label}</h1>
-    <Pass merchantName={offer.merchantName} fields={offer} />
+    <Pass fields={offer} />
     <p>{t.joinInfo}</p>
     {expired && <p role="alert">{t.lost}</p>}
     {error && <p role="alert">{error}</p>}

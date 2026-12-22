@@ -3,7 +3,8 @@ import { z } from "zod";
 import { ary } from "../../i18n/ary";
 import { points } from "../../i18n/format";
 import { progress } from "../cards/progress";
-import { type WalletCard, type WalletProvider, WalletError } from "./provider";
+import { logoPath } from "../programs/input";
+import { type WalletCard, type WalletDesign, type WalletProvider, WalletError } from "./provider";
 
 const tokenEndpoint = "https://oauth2.googleapis.com/token";
 const api = "https://walletobjects.googleapis.com/walletobjects/v1/";
@@ -61,17 +62,39 @@ export class GoogleWallet implements WalletProvider {
     if (!response.ok) throw new WalletError("AUTH");
     const token = z.object({ access_token: z.string().min(1) }).safeParse(await response.json());
     if (!token.success) throw new WalletError("AUTH");
-    return async (path: string, method: "POST" | "PATCH", body: object, accepted?: number) => {
+    return async (path: string, method: "GET" | "POST" | "PATCH", body?: object, accepted?: number) => {
       const result = await this.http(api + path, {
         method, signal, redirect: "error", cache: "no-store", body: JSON.stringify(body),
         headers: { Authorization: "Bearer " + token.data.access_token, "Content-Type": "application/json" },
       });
+      if (method === "GET" && result.ok) {
+        const resource = await result.json();
+        if (path !== "loyaltyClass/" + resource.id) throw new WalletError("CONFIG");
+        return true;
+      }
       await result.body?.cancel();
       if (result.ok) return true;
       if (result.status === accepted) return false;
       if ([401, 403].includes(result.status)) throw new WalletError("AUTH");
       throw new WalletError(result.status >= 500 || result.status === 429 ? "REMOTE" : "INVALID");
     };
+  }
+
+  async syncDesign(design: WalletDesign, signal: AbortSignal) {
+    const send = await this.authorize(signal);
+    const id = this.issuer + ".dima_program_" + design.programId;
+    const path = "loyaltyClass/" + id;
+    const origin = "https://" + this.config.origin;
+    const fields = {
+      issuerName: design.merchantName, programName: design.title, reviewStatus: "UNDER_REVIEW",
+      hexBackgroundColor: design.color,
+      programLogo: { sourceUri: { uri: design.logoId ? origin + logoPath(design.logoId) : this.config.logo } },
+    };
+    if (!await send(path, "GET", undefined, 404)) {
+      if (await send("loyaltyClass", "POST", { id, ...fields,
+        heroImage: { sourceUri: { uri: origin + "/brand/aurora.png" } } }, 409)) return;
+    }
+    await send(path, "PATCH", fields);
   }
 
   async syncCard(card: WalletCard, qr: string, signal: AbortSignal) {
@@ -86,7 +109,7 @@ export class GoogleWallet implements WalletProvider {
         balance: { string: rewardsAvailable ? String(rewardsAvailable) : current + " / " + card.threshold } },
       barcode: { type: "QR_CODE", value: qr, alternateText: card.lookupCode },
       heroImage: { sourceUri: { uri: origin + "/brand/progress/" + percent + ".png" } },
-      textModulesData: [{ id: "reward", header: card.title,
+      textModulesData: [{ id: "reward", header: card.rewardLabel,
         body: ary.wallet.rule(points(card.threshold), card.rewardLabel) + "\n" + ary.wallet.label + " " + card.balance }],
     };
     const path = "loyaltyObject/" + id;
@@ -95,16 +118,6 @@ export class GoogleWallet implements WalletProvider {
       balance: { int: null, ...fields.loyaltyPoints.balance } } };
     // PATCH absolu. Sur un rejeu après perte de réponse, réutiliser l'objet existant.
     if (await send(path, "PATCH", patch, 404)) return;
-    const design = {
-      programName: card.rewardLabel, reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#0E3E2E",
-      heroImage: { sourceUri: { uri: origin + "/brand/aurora.png" } },
-    };
-    const newClass = await send("loyaltyClass", "POST", {
-      id: classId, issuerName: card.merchantName,
-      programLogo: { sourceUri: { uri: this.config.logo } },
-      ...design,
-    }, 409);
-    if (!newClass) await send("loyaltyClass/" + classId, "PATCH", design);
     const created = await send("loyaltyObject", "POST", { id, classId, state: "ACTIVE", ...fields }, 409);
     if (!created) await send(path, "PATCH", patch);
   }
