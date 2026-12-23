@@ -34,7 +34,7 @@ export type SyncState = "DISABLED" | "UNISSUED" | "PENDING" | "RETRY" | "FAILED"
 export type Program = {
   [K in keyof ProgramFields]: ProgramFields[K] | null;
 } & Design & {
-  merchantName: string; sector: Sector | null; revision: number;
+  id: string; merchantName: string; sector: Sector | null; revision: number;
   status: "ACTIVE" | "DRAFT"; sync: SyncState;
 };
 export type Offer = ProgramFields & Design & { programId: string; merchantName: string };

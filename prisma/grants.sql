@@ -56,3 +56,6 @@ GRANT EXECUTE ON FUNCTION public.can_design(uuid),public.design_access(uuid,text
 GRANT SELECT ON public.design_failures TO dima_operator;
 GRANT EXECUTE ON FUNCTION public.retry_design(uuid) TO dima_operator;
 COMMIT;
+
+GRANT EXECUTE ON FUNCTION public.demo_command(text,text,text,jsonb,jsonb),
+  public.demo_finish(uuid,uuid,integer,boolean),public.demo_clean() TO dima_app;

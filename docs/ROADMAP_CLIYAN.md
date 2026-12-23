@@ -4,7 +4,9 @@ Cliyan aide un commerce marocain à faire revenir ses clients. À la caisse, le 
 
 ## Mode d’emploi
 
-Les numéros V2 suivent les lots d’administration 1 et 2. Les anciens lots du README, dont la caisse et Google Wallet, gardent leur numérotation historique. Le seul développement demandé dans ce dossier est [V2-03](goals/LOT_03_PERSONNALISATION.md). Lire aussi [les principes techniques](ARCHITECTURE_CLIYAN.md). Chaque lot ultérieur aura son propre goal après vérification de la version alors disponible.
+Les numéros V2 suivent les lots d’administration 1 et 2. Les anciens lots du README, dont la caisse et Google Wallet, gardent leur numérotation historique. La [démo V2-04](goals/LOT_04_DEMO_INTERACTIVE.md) réutilise la [personnalisation V2-03](goals/LOT_03_PERSONNALISATION.md). Lire aussi [les principes techniques](ARCHITECTURE_CLIYAN.md). Chaque lot ultérieur aura son propre goal après vérification de la version alors disponible.
+
+**Lot 04 validé localement sur branche, sans déploiement.** Lint, TypeScript et build réussis. 40 tests unitaires, 21 tests PostgreSQL isolés et 27 scénarios Chrome réussis, dont 4 avec Wallet simulé. Rendu inspecté à 360, 390 et 1 440 px. Le [guide de recette](demo-interactive.md) décrit les configurations et le protocole Android. L’essai physique avec un émetteur autorisé et TalkBack, la validation auprès des commerces et les mesures Netlify et Neon restent à faire avant toute ouverture publique.
 
 ## Trajectoire
 

@@ -1,6 +1,5 @@
 import { Check, QrCode, Store } from "lucide-react";
 import Image from "next/image";
-import { QRCodeSVG } from "qrcode.react";
 import type { CSSProperties, ReactNode } from "react";
 import { ary } from "@/i18n/ary";
 import { number, points } from "@/i18n/format";
@@ -22,18 +21,15 @@ export function theme(color: string) {
   } as CSSProperties;
 }
 
-export function PersonalQr({ qr }: { qr: string }) {
-  return <QRCodeSVG value={qr} size={320} level="M" marginSize={4} title={t.code} role="img" />;
-}
-
 type Props = {
   fields: Presentation;
   card?: WebCard;
   preview?: { balance: number; logo?: string; format: "web" | "google" | "apple" };
   children?: ReactNode;
+  demo?: { status: string; label: string };
 };
 
-export function Pass({ fields: source, card, preview, children }: Props) {
+export function Pass({ fields: source, card, preview, children, demo }: Props) {
   const fields = presentation(source);
   const logo = preview ? preview.logo : logoSource(fields.logoId);
   const { current, rewardsAvailable: gifts, remaining } = progress(card?.balance ?? preview?.balance ?? 0, fields.threshold);
@@ -49,10 +45,10 @@ export function Pass({ fields: source, card, preview, children }: Props) {
           <h2><bdi dir="auto">{fields.title}</bdi></h2></div>
       </div>
       <div className="pass-gift"><bdi dir="auto">{fields.rewardLabel}</bdi></div>
-      {gifts > 0 && <div className="earned"><strong>{t.available}</strong>
+      {!demo && gifts > 0 && <div className="earned"><strong>{t.available}</strong>
         <p>{t.gifts} <bdi dir="ltr">{number.format(gifts)}</bdi></p>
       </div>}
-      <p className="remaining">{gifts > 0 ? <>{t.next} · {points(remaining)}</>
+      <p className="remaining">{demo ? demo.status : gifts > 0 ? <>{t.next} · {points(remaining)}</>
         : remaining === 1 ? t.one : t.left(points(remaining))}</p>
       <div role="progressbar" aria-label={t.balance} aria-valuenow={shown}
         aria-valuemin={0} aria-valuemax={fields.threshold} className={stamps ? "stamps" : "meter"}>
@@ -66,7 +62,7 @@ export function Pass({ fields: source, card, preview, children }: Props) {
         <bdi dir="ltr">{number.format(shown)}/{number.format(fields.threshold)}</bdi>
       </div>
     </div>
-    <div className="pass-paper">
+    {demo ? <div className="sample-note"><QrCode size={32} aria-hidden />{demo.label}</div> : <div className="pass-paper">
       {card && <>
         {children}
         <bdi dir="ltr" className="manual">{card.lookupCode}</bdi>
@@ -74,6 +70,6 @@ export function Pass({ fields: source, card, preview, children }: Props) {
       </>}
       {preview && <div className="dummy-qr"><QrCode size={80} aria-hidden />{ary.program.previewCode}</div>}
       <div className="signature" dir="ltr"><span aria-hidden>✦</span> Cliyan</div>
-    </div>
+    </div>}
   </article>;
 }

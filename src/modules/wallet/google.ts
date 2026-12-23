@@ -4,6 +4,8 @@ import { ary } from "../../i18n/ary";
 import { points } from "../../i18n/format";
 import { progress } from "../cards/progress";
 import { logoPath } from "../programs/input";
+import { balance, type Snapshot } from "../demo/model";
+import { site } from "../../i18n/site";
 import { type WalletCard, type WalletDesign, type WalletProvider, WalletError } from "./provider";
 
 const tokenEndpoint = "https://oauth2.googleapis.com/token";
@@ -62,14 +64,15 @@ export class GoogleWallet implements WalletProvider {
     if (!response.ok) throw new WalletError("AUTH");
     const token = z.object({ access_token: z.string().min(1) }).safeParse(await response.json());
     if (!token.success) throw new WalletError("AUTH");
-    return async (path: string, method: "GET" | "POST" | "PATCH", body?: object, accepted?: number) => {
+    return async (path: string, method: "GET" | "POST" | "PATCH", body?: object, accepted?: number,
+      checkClass?: (value: { programName?: string; reviewStatus?: string }) => boolean) => {
       const result = await this.http(api + path, {
         method, signal, redirect: "error", cache: "no-store", body: JSON.stringify(body),
         headers: { Authorization: "Bearer " + token.data.access_token, "Content-Type": "application/json" },
       });
       if (method === "GET" && result.ok) {
         const resource = await result.json();
-        if (path !== "loyaltyClass/" + resource.id) throw new WalletError("CONFIG");
+        if (path !== "loyaltyClass/" + resource.id || (checkClass && !checkClass(resource))) throw new WalletError("CONFIG");
         return true;
       }
       await result.body?.cancel();
@@ -78,6 +81,38 @@ export class GoogleWallet implements WalletProvider {
       if ([401, 403].includes(result.status)) throw new WalletError("AUTH");
       throw new WalletError(result.status >= 500 || result.status === 429 ? "REMOTE" : "INVALID");
     };
+  }
+
+  demoId(generation: string) {
+    return this.issuer + ".cliyan_demo_" + generation;
+  }
+
+  async syncDemo(state: Snapshot, issued: boolean, signal: AbortSignal) {
+    const send = await this.authorize(signal);
+    const id = this.demoId(state.generation);
+    const classId = this.issuer + ".cliyan_demo_v1";
+    const { threshold, rewardLabel, merchantName } = state.design;
+    const score = balance(threshold, state.step);
+    const percent = Math.round(100 * score / threshold);
+    const display = {
+      loyaltyPoints: { label: ary.wallet.label, balance: { string: score + " / " + threshold } },
+      heroImage: { sourceUri: { uri: "https://" + this.config.origin + "/brand/progress/" + percent + ".png" } },
+    };
+    if (!issued) {
+      await send("loyaltyClass/" + classId, "GET", undefined, undefined,
+        c => c.programName === "Cliyan · Démo" && c.reviewStatus === "APPROVED");
+      const created = await send("loyaltyObject", "POST", {
+        id, classId, state: "ACTIVE", accountName: "Démo · " + merchantName,
+        validTimeInterval: { end: { date: new Date(state.expires).toISOString() } },
+        disableExpirationNotification: true,
+        textModulesData: [{ id: "demo", header: site.demo.label, body: merchantName + "\n" +
+          ary.wallet.rule(points(threshold), rewardLabel) }],
+        ...display,
+      }, 409);
+      if (created) return;
+    }
+    // Un conflit après une réponse perdue retrouve le même objet. Ne jamais prolonger sa validité.
+    await send("loyaltyObject/" + id, "PATCH", display);
   }
 
   async syncDesign(design: WalletDesign, signal: AbortSignal) {

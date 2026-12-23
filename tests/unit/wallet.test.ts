@@ -54,7 +54,7 @@ it("ignore les clés si désactivé, valide la configuration avant tout réseau"
   expect(googleConfig({ ...invalid, GOOGLE_WALLET_ENABLED: "false" })).toBeNull();
   expect(() => googleConfig(invalid)).toThrow(/^Configuration Google Wallet invalide/);
   expect(() => googleConfig({ ...env, GOOGLE_WALLET_LOGO_URL: "http://localhost" })).toThrow();
-  expect(schedule.schedule).toBe("*/5 * * * *");
+  expect(schedule.schedule).toBe("0 * * * *");
   const before = process.env.GOOGLE_WALLET_ENABLED;
   try {
     process.env.GOOGLE_WALLET_ENABLED = "false";

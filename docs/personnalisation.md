@@ -22,7 +22,17 @@ Le plafond est de 512 Kio par version. Mille versions occupent au plus 500 Mio d
 
 ## Google Wallet et reprise
 
-La fonction Netlify existante garde sa fréquence de cinq minutes. Un passage réserve au plus quatre objets et une classe commune. Une première émission peut aussi avoir à initialiser sa classe. Sans pass, le programme attend la première émission. Le worker vérifie l’identifiant de la [classe Google](https://developers.google.com/wallet/reference/rest/v1/loyaltyclass) avant [mise à jour partielle](https://developers.google.com/wallet/reference/rest/v1/loyaltyclass/patch). Il utilise le nom du commerce, le titre, le logo public ou le repli, la couleur et le statut de revue. L’objet conserve le QR, le code, le solde absolu, la règle et la bannière de progression. Seuls les anciens objets portant un titre devenu obsolète sont avancés dans la file après synchronisation de la classe. Les nouvelles émissions ne recopient plus le titre dans l’objet.
+### Optimisation 03.1 à appliquer au prochain déploiement
+
+Avant de publier le code, appliquer la migration `20261223000100_wallet_immediate` avec la procédure ci-dessous. Elle remplace uniquement la fonction SQL `wallet_claim(uuid)` en conservant sa signature et ses droits. Sans cette migration, la réservation ciblée reste limitée à la première émission. Aucune nouvelle variable n’est nécessaire.
+
+Après validation de la transaction, les routes de crédit, remise, correction, blocage et publication d’un design actif utilisent `after` de Next.js. Cette exécution après réponse réutilise le processus serveur. Elle peut être interrompue par la plateforme. Le travail reste alors dans PostgreSQL. Sans pass, la réservation de carte est vide. Avec Google désactivé, le rappel est omis. Une réponse dépassée peut entraîner une nouvelle réservation, dans la limite de trois traitements ciblés et avec arrêt des nouvelles réservations après dix secondes.
+
+Le secours horaire s’arrête sur un lot vide, après douze lots ou dès que douze secondes se sont écoulées avant le lancement du lot suivant. Un incident peut donc retarder la mise à jour de plus d’une heure. Utiliser `pnpm wallet:run` pour traiter un lot manuellement. Pour revenir à la cadence précédente, remettre le cron à `*/5 * * * *` et republier le worker précédent. La fonction SQL reste compatible.
+
+Comparer dans les journaux `wallet-card`, `wallet-design` et `wallet-sync` les durées, traitements, échecs et réservations vides. Sur 30 jours, 720 passages horaires remplacent 8 640 passages planifiés. Les 7 920 déclenchements évités ne mesurent pas les crédits économisés. Le calcul après réponse, les requêtes et le trafic restent à mesurer dans Netlify. Vérifier au prochain déploiement sur une carte de test que le journal apparaît après la réponse de caisse et que le pass change avant le passage horaire.
+
+La fonction Netlify de secours passe toutes les heures. Chaque lot réserve au plus quatre objets et une classe commune. Une première émission peut aussi avoir à initialiser sa classe. Sans pass, le programme attend la première émission. Le worker vérifie l’identifiant de la [classe Google](https://developers.google.com/wallet/reference/rest/v1/loyaltyclass) avant [mise à jour partielle](https://developers.google.com/wallet/reference/rest/v1/loyaltyclass/patch). Il utilise le nom du commerce, le titre, le logo public ou le repli, la couleur et le statut de revue. L’objet conserve le QR, le code, le solde absolu, la règle et la bannière de progression. Seuls les anciens objets portant un titre devenu obsolète sont avancés dans la file après synchronisation de la classe. Les nouvelles émissions ne recopient plus le titre dans l’objet.
 
 La dernière révision remplace la précédente dans `wallet_designs`. Les appels réseau restent hors transaction. Le bail de 60 secondes et la comparaison de révision empêchent une réponse tardive de valider un nouveau design. Une erreur Google laisse la publication web disponible. Recharger la fiche pour relire l’état.
 
@@ -32,7 +42,7 @@ La dernière révision remplace la précédente dans `wallet_designs`. Les appel
 | UNISSUED | Première émission attendue. |
 | PENDING | Traitement de la classe ou des anciens titres en attente. |
 | SYNCED | Mise à jour acceptée par l’API. Le téléphone peut encore conserver son cache. |
-| RETRY | Reprise automatique après 5, 10, 20 ou 40 minutes. |
+| RETRY | Rééligible après 5, 10, 20 ou 40 minutes, reprise au prochain passage disponible. |
 | FAILED | Cinq échecs. Corriger la cause puis demander la reprise. |
 
 Surveiller les compteurs du worker et les codes d’erreur. Ne pas journaliser les images, les sessions, les liens, les QR ou les codes manuels. Le rôle opérateur utilise `PILOT_DATABASE_URL` dans `.env.operator`. En cas d’échec de première émission, contrôler à la fois la classe et l’objet. Relancer uniquement les tâches en échec.

@@ -5,8 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ary } from "@/i18n/ary";
 import type { WebCard } from "@/modules/cards/service";
 import { CardError, failure, getCard, remember, requestCard } from "./card-browser";
-import { Pass, PersonalQr } from "./pass";
+import { Pass } from "./pass";
+import { QRCodeSVG } from "qrcode.react";
 import { WalletButton } from "./wallet-button";
+
+function PersonalQr({ qr }: { qr: string }) {
+  return <QRCodeSVG value={qr} size={320} level="M" marginSize={4} title={ary.card.code} role="img" />;
+}
 
 const t = ary.card;
 

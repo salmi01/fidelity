@@ -83,6 +83,7 @@ try {
   cli("tsx/dist/cli.mjs", ["scripts/pilot.ts", "disable", "user_disabled"], testDb);
   cli("vitest/vitest.mjs", ["run", "tests/integration"], testDb);
   cli("tsx/dist/cli.mjs", ["scripts/check-balances.ts"], { DIRECT_URL: direct });
+  await sql(direct, readFileSync("prisma/verify-lot-04.sql", "utf8"));
   cli("tsx/dist/cli.mjs", ["tests/measure-wallet.ts"], testDb);
 
   if (!process.argv.includes("--db-only")) {
@@ -97,7 +98,7 @@ try {
     const env = {
       APP_ORIGIN: "http://localhost:" + await freePort(),
       ADMIN_DATABASE_URL: testDb.ADMIN_DATABASE_URL, ADMIN_CLERK_IDS: "user_platformAdmin",
-      DATABASE_URL: actor, GOOGLE_WALLET_ENABLED: "false",
+      DATABASE_URL: actor, GOOGLE_WALLET_ENABLED: "false", GOOGLE_WALLET_DEMO_ENABLED: "false",
       CARD_QR_SIGNING_KEY: randomBytes(32).toString("hex"), RATE_LIMIT_KEY: randomBytes(32).toString("hex"),
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: live ? pk! : "pk_test_" + Buffer.from("dima-test.clerk.accounts.dev$").toString("base64url"),
       CLERK_SECRET_KEY: live ? sk! : "sk_test_" + password(),
@@ -111,14 +112,18 @@ try {
     });
     if (!live) {
       const googleKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
-      cli("@playwright/test/cli.js", ["test"], {
+      const walletEnv = {
         ...env, APP_ORIGIN: "http://localhost:" + await freePort(), CLERK_RECIPE: "wallet",
+        GOOGLE_WALLET_DEMO_ENABLED: "true",
         GOOGLE_WALLET_ENABLED: "true", GOOGLE_WALLET_ISSUER_ID: "123456789",
         GOOGLE_WALLET_LOGO_URL: "https://example.invalid/logo.png",
         GOOGLE_SERVICE_ACCOUNT_JSON: JSON.stringify({ type: "service_account",
           client_email: "test@isolated.iam.gserviceaccount.com",
           private_key: googleKey.export({ type: "pkcs8", format: "pem" }).toString() }),
-      });
+      };
+      // Le bouton de la landing page est prérendu, comme en recette Netlify.
+      cli("next/dist/bin/next", ["build"], walletEnv);
+      cli("@playwright/test/cli.js", ["test"], walletEnv);
     }
   }
 } finally {

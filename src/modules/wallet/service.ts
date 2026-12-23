@@ -60,6 +60,29 @@ export async function deliver(db: Database, provider: WalletProvider, key: strin
   return row.status;
 }
 
+export type WalletTarget = { cardId: string } | { programId: string };
+
+export async function synchronizeTarget(db: Database, provider: WalletProvider, key: string, target: WalletTarget) {
+  const start = Date.now();
+  let jobs = 0;
+  let status: Status | "SKIPPED" = "SKIPPED";
+  // Si une écriture arrive pendant l'appel, le détenteur du bail reprend la dernière version.
+  while (jobs < 3 && Date.now() - start < 10000) {
+    if ("cardId" in target) {
+      const [job] = await claim(db, target.cardId);
+      if (!job) break;
+      status = await deliver(db, provider, key, job);
+    } else {
+      const job = await claimDesign(db, target.programId);
+      if (!job) break;
+      status = await deliverDesign(db, provider, job);
+    }
+    jobs++;
+    if (status !== "QUEUED") break;
+  }
+  return { jobs, status, durationMs: Date.now() - start };
+}
+
 export async function synchronize(db: Database, provider: WalletProvider, key: string) {
   const start = Date.now();
   const [jobs, design, cleaned] = await Promise.all([
