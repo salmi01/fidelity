@@ -7,6 +7,7 @@ import { PilotNotice } from "@/components/legal-links";
 import { ary } from "@/i18n/ary";
 import { site } from "@/i18n/site";
 import { publicMetadata } from "@/site-metadata";
+import { demoLimits } from "@/modules/demo/config";
 
 export const metadata = publicMetadata("/", ary.title, ary.description);
 
@@ -30,7 +31,7 @@ export default function Home() {
             </div>
             <small>{site.demo.hint}</small>
           </div>
-          <Demo />
+          <Demo wallet={!!demoLimits(process.env)} />
         </section>
       </div>
       <section className="frame journey" id="how">

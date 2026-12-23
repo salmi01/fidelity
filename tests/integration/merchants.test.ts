@@ -10,7 +10,7 @@ import { blockCard, createInvitation, readTeam, revoke, useInvitation } from "..
 import { report, activity } from "../../src/modules/merchants/report";
 import { claim, deliver, saveCard, synchronize } from "../../src/modules/wallet/service";
 import { FakeWallet } from "./fake-wallet";
-import { claimDesign, deliverDesign } from "../../src/modules/wallet/service";
+import { claimDesign, deliverDesign, synchronizeTarget } from "../../src/modules/wallet/service";
 import { defaults, modelFields } from "../../src/modules/programs/presentation";
 import { readFileSync } from "node:fs";
 
@@ -408,6 +408,43 @@ it("préserve 4/5, le QR et les sessions, regroupe les designs de deux passes et
     else process.env.GOOGLE_WALLET_ENABLED=previous;
   }
   expect((await state()).sync).toBe("DISABLED");
+},30000);
+
+it("cible les passes après commit, reprend les écritures concurrentes et respecte le délai après panne", async () => {
+  const shop = await createMerchant(db,a.owner,input);
+  await changeProgram(db,a.owner,shop.id,{kind:"edit",fields:{...coffee,revision:0}});
+  await changeProgram(db,a.owner,shop.id,{kind:"activate",fields:{...coffee,revision:1}});
+  const {cardId,session,programId} = await issueCard(db,shop.slug);
+  const key = "a".repeat(64);
+  const wallet = new FakeWallet();
+  const push = () => synchronizeTarget(db,wallet,key,{cardId});
+  const earn = (expectedVersion:number) => operate(db,a.owner,shop.id,crypto.randomUUID(),
+    {kind:"EARN",cardId,expectedVersion,confirmRecent:true});
+  await earn(0);
+  expect((await push()).jobs).toBe(0);
+  await saveCard(db,wallet,key,cardId,session);
+  await earn(1);
+  wallet.beforeSync = async () => {
+    wallet.beforeSync = undefined;
+    await earn(2);
+    expect((await push()).jobs).toBe(0);
+  };
+  expect(await push()).toMatchObject({jobs:2,status:"DONE"});
+  expect([...wallet.objects.values()][0]?.balance).toBe(3);
+  expect((await push()).jobs).toBe(0);
+  await changeProgram(db,a.owner,shop.id,{kind:"edit",fields:{color:"#993322",revision:2}});
+  expect((await synchronizeTarget(db,wallet,key,{programId})).status).toBe("DONE");
+  expect(wallet.classes.get(programId)?.color).toBe("#993322");
+  wallet.fail=true;
+  await earn(3);
+  expect((await push()).status).toBe("RETRY");
+  expect((await push()).jobs).toBe(0);
+  wallet.fail=false;
+  await admin.walletJob.updateMany({where:{cardId},data:{dueAt:new Date(0)}});
+  expect((await synchronize(db,wallet,key)).DONE).toBe(1);
+  await blockCard(db,a.owner,shop.id,cardId,"ضاعت");
+  expect((await push()).status).toBe("DONE");
+  expect([...wallet.objects.values()][0]?.active).toBe(false);
 },30000);
 
 it("consomme un lien une seule fois, révoque immédiatement et préserve les rôles", async () => {

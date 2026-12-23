@@ -6,6 +6,7 @@ import { confirmation, programPatch, type Program, type SyncState } from "./inpu
 import { normalizeLogo } from "./logo";
 
 const select = {
+  id: true,
   title: true, color: true, threshold: true, rewardLabel: true, status: true,
   revision: true, sector: true, icon: true, logoId: true,
 } as const;

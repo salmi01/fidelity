@@ -7,6 +7,46 @@ datasource db {
   provider = "postgresql"
 }
 
+// Démonstration publique. Aucun lien avec les tables de fidélité.
+model DemoSession {
+  hash       String   @id
+  generation String   @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  issuer     String
+  source     String
+  design     Json
+  step       Int
+  version    Int      @default(0)
+  expires    DateTime @db.Timestamptz(6)
+  issued     Boolean  @default(false)
+  due        DateTime? @db.Timestamptz(6)
+  attempts   Int      @default(0)
+  lease      String?  @db.Uuid
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(6)
+  actions    DemoAction[]
+
+  @@index([expires])
+  @@index([due])
+  @@map("demo_sessions")
+}
+
+model DemoAction {
+  generation String @db.Uuid
+  key        String @db.Uuid
+  session    DemoSession @relation(fields: [generation], references: [generation], onDelete: Cascade)
+
+  @@id([generation, key])
+  @@map("demo_actions")
+}
+
+model DemoCounter {
+  bucket  String @id
+  total   Int
+  expires DateTime @db.Timestamptz(6)
+
+  @@index([expires])
+  @@map("demo_counters")
+}
+
 enum MerchantRole {
   OWNER
   STAFF

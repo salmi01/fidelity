@@ -4,6 +4,7 @@ import { maxLogoBytes, programPatch } from "@/modules/programs/input";
 import { limit } from "@/server/rate-limit";
 import { changeProgram, readProgram } from "@/modules/programs/service";
 import { apiActor } from "@/server/auth";
+import { notifyWallet } from "@/server/wallet";
 import { db } from "@/server/db";
 import { mutationBody, respond } from "@/server/http";
 
@@ -26,6 +27,8 @@ export function PATCH(request: Request, context: Context) {
     const fields = programPatch.safeParse(await mutationBody(request, 4 * Math.ceil(maxLogoBytes / 3) + 4096));
     if (!fields.success) throw new AccessError("INVALID_INPUT");
     if (fields.data.logo) await limit(request, "logo", actor);
-    return changeProgram(db(), actor, id.data, { kind: "edit", fields: fields.data });
+    const program = await changeProgram(db(), actor, id.data, { kind: "edit", fields: fields.data });
+    if (program.sync === "PENDING") notifyWallet({ programId: program.id });
+    return program;
   });
 }

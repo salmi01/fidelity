@@ -5,6 +5,7 @@ import { activity } from "@/modules/merchants/report";
 import { reportFilter } from "@/server/management";
 import { checkoutActor, operationKey, validate } from "@/server/checkout";
 import { db } from "@/server/db";
+import { notifyWallet } from "@/server/wallet";
 import { mutationBody, respond } from "@/server/http";
 
 type Context = RouteContext<"/api/merchants/[merchantId]/operations">;
@@ -13,7 +14,9 @@ export function POST(request: Request, context: Context) {
   return respond(async () => {
     const { actor, id } = await checkoutActor((await context.params).merchantId);
     const input = validate(actionInput, await mutationBody(request));
-    return operate(db(), actor, id, operationKey(request), input);
+    const result = await operate(db(), actor, id, operationKey(request), input);
+    notifyWallet({ cardId: result.current.cardId });
+    return result;
   });
 }
 

@@ -17,6 +17,7 @@ export default defineConfig({
     baseURL,
     locale: "fr-FR",
     channel: process.env.PW_CHANNEL || undefined,
+    launchOptions: wallet ? { args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1", "--no-proxy-server"] } : {},
     trace: "off",
   },
   webServer: {

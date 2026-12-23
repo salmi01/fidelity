@@ -1,18 +1,43 @@
 import { openDatabase, type Database } from "../../server/database";
 import { GoogleWallet, googleConfig } from "./google";
 import { synchronize } from "./service";
+import { demoLimits } from "../demo/config";
+import { cleanDemo, runDemo } from "../demo/service";
 
 let pool: Database | undefined;
 
-export async function runWallet() {
+export async function runWallet(maxBatches = 1) {
   const config = googleConfig(process.env);
   if (!config) return { enabled: false, jobs: 0 };
   const url = process.env.DATABASE_URL;
   const key = process.env.CARD_QR_SIGNING_KEY;
   if (!url || !key || !/^[a-f0-9]{64}$/.test(key)) throw new Error("Configuration Wallet incomplète");
   pool ??= openDatabase(url);
-  const result = await synchronize(pool, new GoogleWallet(config), key);
-  return { enabled: true, ...result };
+  const provider = new GoogleWallet(config);
+  const start = Date.now();
+  const result = await synchronize(pool, provider, key);
+  let batches = 1;
+  let more = result.jobs > 0;
+  while (more && batches < Math.min(maxBatches, 12) && Date.now() - start < 12000) {
+    const next = await synchronize(pool, provider, key);
+    for (const field of ["jobs","designs","cleaned","DONE","QUEUED","STALE","FAILED","RETRY","ERROR"] as const) {
+      result[field] += next[field];
+    }
+    batches++;
+    more = next.jobs > 0;
+  }
+  const limits = demoLimits(process.env);
+  if (limits && Date.now() - start < 12000) {
+    try {
+      await cleanDemo(pool);
+      if (!more && !result.ERROR && Date.now() - start < 9000) {
+        await runDemo(pool, provider, limits, { action: "worker" }, "", "");
+      }
+    } catch {
+      console.warn({ code: "DEMO_MAINTENANCE_SKIPPED" });
+    }
+  }
+  return { enabled: true, ...result, batches, durationMs: Date.now() - start };
 }
 
 export async function closeWorker() {
