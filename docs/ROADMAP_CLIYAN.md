@@ -8,6 +8,8 @@ Les numéros V2 suivent les lots d’administration 1 et 2. Les anciens lots du 
 
 **Lot 04 validé localement sur branche, sans déploiement.** Lint, TypeScript et build réussis. 40 tests unitaires, 21 tests PostgreSQL isolés et 27 scénarios Chrome réussis, dont 4 avec Wallet simulé. Rendu inspecté à 360, 390 et 1 440 px. Le [guide de recette](demo-interactive.md) décrit les configurations et le protocole Android. L’essai physique avec un émetteur autorisé et TalkBack, la validation auprès des commerces et les mesures Netlify et Neon restent à faire avant toute ouverture publique.
 
+**Lot 05 implémenté en local, sans déploiement.** Le [guide Apple Wallet](apple-wallet.md) couvre émission, mises à jour et démo. Les 44 tests unitaires, 22 scénarios PostgreSQL et 29 scénarios Chrome passent. Signature CMS vérifiée avec une autorité locale. APNs simulé. Les certificats Apple, la recette Safari sur iPhone, la distribution et les mesures Netlify restent à valider. Aucun accès public Google demandé.
+
 ## Trajectoire
 
 | Lot | Résultat attendu | Dépendance ou décision avant lancement | Indicateur à observer |

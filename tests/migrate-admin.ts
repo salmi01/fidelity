@@ -32,6 +32,10 @@ export async function verifyMigration(connection: string) {
           SELECT merchant_id,id,'GOOGLE','123.dima_card_'||id,'ACTIVE',version FROM cards;
         `);
       }
+      if (folder.endsWith("_apple")) {
+        await client.query(`INSERT INTO demo_sessions(hash,issuer,source,design,step,expires)
+          VALUES(repeat('a',64),'123','fixture','{}',2,now()+interval '1 day')`);
+      }
       await client.query(readFileSync("prisma/migrations/" + folder + "/migration.sql", "utf8"));
     }
     const [{ ok }] = (
@@ -45,6 +49,8 @@ export async function verifyMigration(connection: string) {
       AND (SELECT count(*)=1 FROM web_design((SELECT id FROM cards),repeat('c',64))
         WHERE balance=3 AND title='Test' AND "logoId" IS NULL)
       AND (SELECT balance=3 FROM cards)
+      AND (SELECT step=2 AND issuer='123' FROM demo_sessions)
+      AND NOT EXISTS (SELECT FROM apple.passes)
       AND (SELECT quota=2 FROM platform_users WHERE user_id='user_before')
       AND (SELECT enabled FROM pilot_access WHERE clerk_user_id='user_before') AS ok`)
     ).rows;

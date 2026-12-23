@@ -9,6 +9,7 @@ import { site } from "@/i18n/site";
 import { advance, balance, designSchema, example, nextAction, type DemoDesign, type Snapshot, type Step } from "@/modules/demo/model";
 import { sectors, type Sector } from "@/modules/programs/input";
 import { catalog, presentation } from "@/modules/programs/presentation";
+import { AppleButton } from "./apple-button";
 import { Brand } from "./brand";
 import { Pass } from "./pass";
 import { Stamp } from "./stamp";
@@ -20,7 +21,12 @@ const start = example("cafe");
 const draft = (design: DemoDesign) => ({ ...design, threshold: String(design.threshold) });
 const initial = { ...draft(start), merchantName: "" };
 
-export function Demo({ wallet }: { wallet: boolean }) {
+export function Demo({ wallet, apple }: { wallet: boolean; apple: boolean }) {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    if (apple) fetch("/api/demo/apple",{cache:"no-store"}).then(r => r.json())
+      .then(r => setAvailable(r.available === true)).catch(() => {});
+  },[apple]);
   const [ready, setReady] = useState(false);
   const [design, setDesign] = useState(start);
   const [values, setValues] = useState(initial);
@@ -44,15 +50,15 @@ export function Demo({ wallet }: { wallet: boolean }) {
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const saved = wallet && savedDemo();
-      if (saved) {
+      const saved = savedDemo();
+      if (saved && (saved.apple ? apple : wallet)) {
         restore(saved);
         if (location.hash === "#demo-card") requestAnimationFrame(() => phone.current?.scrollIntoView({ block: "center" }));
       }
       setReady(true);
     });
     return () => cancelAnimationFrame(frame);
-  }, [wallet]);
+  }, [wallet,apple]);
 
   useEffect(() => {
     if (!session) return;
@@ -103,7 +109,7 @@ export function Demo({ wallet }: { wallet: boolean }) {
     requestAnimationFrame(() => editor.current?.focus());
   }
 
-  async function linked(action: "open" | "visit" | "give" | "restart" | "end", clear = false) {
+  async function linked(action: "open" | "visit" | "give" | "restart" | "end", clear = false, useApple = !!session?.apple) {
     if (locked.current) return;
     if (action === "end" && !window.confirm(t.confirmEnd)) return;
     locked.current = true;
@@ -113,7 +119,7 @@ export function Demo({ wallet }: { wallet: boolean }) {
     async function request() {
       let current = session;
       if (!current) {
-        const prepared = await sendDemo({ action: "prepare", design, step });
+        const prepared = await sendDemo({ action: "prepare", design, step },useApple);
         current = prepared.state!;
         restore(current);
         rememberDemo(current);
@@ -124,13 +130,21 @@ export function Demo({ wallet }: { wallet: boolean }) {
         }
       }
       const result = await sendDemo({ action, key: crypto.randomUUID(),
-        generation: current.generation, version: current.version });
+        generation: current.generation, version: current.version },useApple);
       if (result.ended) return reset(clear);
       const state = result.state!;
       restore(state);
       const stored = rememberDemo(state);
       if (result.stale) setMessage(t.stale);
-      else if (result.url) {
+      else if (useApple && action === "open") {
+        history.replaceState(history.state, "", "#demo-card");
+        const form = document.createElement("form");
+        form.method = "post";
+        form.action = "/api/demo/apple?generation="+state.generation;
+        document.body.append(form);
+        form.submit();
+        form.remove();
+      } else if (result.url) {
         if (!stored) return setManualUrl(result.url);
         history.replaceState(history.state, "", "#demo-card");
         window.location.assign(result.url);
@@ -202,16 +216,20 @@ export function Demo({ wallet }: { wallet: boolean }) {
           }}>
           {ready ? <><Action aria-hidden size={21} />{step === 3 ? t.reset : step === 2 ? t.give : t.add}</> : t.offline}
         </button>
-        {wallet && ready && !invalid ? <div className="wallet-option">
+        {available && ready && !invalid && (!session || session.apple) && <div className="wallet-option">
+          <AppleButton disabled={busy} onClick={() => linked("open",false,true)} />
+          <small>{ary.wallet.demo}</small>
+        </div>}
+        {wallet && !session?.apple && ready && !invalid ? <div className="wallet-option">
           {manualUrl ? <a href={manualUrl} target="_blank" rel="noreferrer">{ary.wallet.add}</a> :
             <button type="button" disabled={busy} aria-label={ary.wallet.add} onClick={() => linked("open")}>
               <Image src="/ar_add_to_google_wallet_wallet-button.svg" alt="" width={312} height={50} unoptimized />
             </button>}
           <small>{t.walletHint} {t.walletInfo}</small>
-        </div> : !wallet && <small>{t.walletOff}</small>}
+        </div> : !wallet && !available && <small>{t.walletOff}</small>}
         <div role="status" className="demo-message">{busy ? ary.loading : message || (session?.pending && t.pending)}</div>
-        {session && (message === t.limited || message === t.failed) &&
-          <button onClick={() => { setSession(undefined); rememberDemo(); setMessage(t.walletOff); }}>{t.web}</button>}
+        {session && (session.apple || message === t.limited || message === t.failed) &&
+          <button onClick={() => { setSession(undefined); rememberDemo(); setMessage(""); }}>{t.web}</button>}
         <a className={"btn " + (step === 3 ? "primary" : "outline")} href="/sign-up">{t.signup}<ArrowLeft size={18} aria-hidden /></a>
         <small>{site.pilot}</small>
       </div>

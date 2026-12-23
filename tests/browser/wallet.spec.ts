@@ -1,3 +1,4 @@
+import "./apple";
 import { expect, test } from "@playwright/test";
 import { demo } from "../../prisma/demo";
 import { ary } from "../../src/i18n/ary";

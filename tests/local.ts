@@ -1,3 +1,4 @@
+import { testApple } from "./test-apple";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -84,6 +85,7 @@ try {
   cli("vitest/vitest.mjs", ["run", "tests/integration"], testDb);
   cli("tsx/dist/cli.mjs", ["scripts/check-balances.ts"], { DIRECT_URL: direct });
   await sql(direct, readFileSync("prisma/verify-lot-04.sql", "utf8"));
+  await sql(direct, readFileSync("prisma/verify-lot-05.sql", "utf8"));
   cli("tsx/dist/cli.mjs", ["tests/measure-wallet.ts"], testDb);
 
   if (!process.argv.includes("--db-only")) {
@@ -98,7 +100,7 @@ try {
     const env = {
       APP_ORIGIN: "http://localhost:" + await freePort(),
       ADMIN_DATABASE_URL: testDb.ADMIN_DATABASE_URL, ADMIN_CLERK_IDS: "user_platformAdmin",
-      DATABASE_URL: actor, GOOGLE_WALLET_ENABLED: "false", GOOGLE_WALLET_DEMO_ENABLED: "false",
+      DATABASE_URL: actor, APPLE_WALLET_ENABLED:"false", APPLE_WALLET_DEMO_ENABLED:"false", APPLE_WALLET_MAINTENANCE:"false", GOOGLE_WALLET_ENABLED: "false", GOOGLE_WALLET_DEMO_ENABLED: "false",
       CARD_QR_SIGNING_KEY: randomBytes(32).toString("hex"), RATE_LIMIT_KEY: randomBytes(32).toString("hex"),
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: live ? pk! : "pk_test_" + Buffer.from("dima-test.clerk.accounts.dev$").toString("base64url"),
       CLERK_SECRET_KEY: live ? sk! : "sk_test_" + password(),
@@ -113,7 +115,7 @@ try {
     if (!live) {
       const googleKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
       const walletEnv = {
-        ...env, APP_ORIGIN: "http://localhost:" + await freePort(), CLERK_RECIPE: "wallet",
+        ...env, ...testApple(), APP_ORIGIN: "http://localhost:" + await freePort(), CLERK_RECIPE: "wallet",
         GOOGLE_WALLET_DEMO_ENABLED: "true",
         GOOGLE_WALLET_ENABLED: "true", GOOGLE_WALLET_ISSUER_ID: "123456789",
         GOOGLE_WALLET_LOGO_URL: "https://example.invalid/logo.png",

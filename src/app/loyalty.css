@@ -165,6 +165,12 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
 .customer h1 { font-size: 1.33rem; }
 .card-tools .flat { font-size: .96rem; }
 .customer .pass { justify-self: center; }
+.wallet-choices { display:grid; gap:12px; }
+.wallet-choices form { order:1; }
+.pass-apple .pass-numbers { justify-content:space-between; overflow-wrap:anywhere; }
+@supports (-webkit-touch-callout: none) {
+  .wallet-choices form { order:-1; }
+}
 .wallet-option { display: grid; justify-items: center; gap: 8px; text-align: center; min-inline-size: 0; }
 .wallet-option button { max-inline-size: 100%; padding: 8px; }
 .wallet-option img { display: block; max-inline-size: 100%; block-size: auto; }

@@ -19,6 +19,10 @@ const config: NextConfig = {
         { key: "Referrer-Policy", value: "no-referrer" },
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ],
+    }, {
+      // Le POST de formulaire Wallet doit conserver Origin sans transmettre de référent externe.
+      source: "/card/:path*",
+      headers: [{ key: "Referrer-Policy", value: "same-origin" }],
     }];
   },
 };

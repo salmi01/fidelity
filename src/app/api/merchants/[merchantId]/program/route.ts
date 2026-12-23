@@ -4,6 +4,7 @@ import { maxLogoBytes, programPatch } from "@/modules/programs/input";
 import { limit } from "@/server/rate-limit";
 import { changeProgram, readProgram } from "@/modules/programs/service";
 import { apiActor } from "@/server/auth";
+import { notifyApple } from "@/server/apple";
 import { notifyWallet } from "@/server/wallet";
 import { db } from "@/server/db";
 import { mutationBody, respond } from "@/server/http";
@@ -29,6 +30,7 @@ export function PATCH(request: Request, context: Context) {
     if (fields.data.logo) await limit(request, "logo", actor);
     const program = await changeProgram(db(), actor, id.data, { kind: "edit", fields: fields.data });
     if (program.sync === "PENDING") notifyWallet({ programId: program.id });
+    else notifyApple(program.id);
     return program;
   });
 }

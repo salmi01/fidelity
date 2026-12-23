@@ -5,19 +5,15 @@ import { ary } from "@/i18n/ary";
 import { number, points } from "@/i18n/format";
 import { logoSource, presentation, type Presentation } from "@/modules/programs/presentation";
 import { progress } from "@/modules/cards/progress";
+import { contrast, appleFields } from "@/modules/apple/fields";
 import { Stamp } from "./stamp";
 import type { WebCard } from "@/modules/cards/service";
 
 const t = ary.card;
 
 export function theme(color: string) {
-  // Luminance relative sRGB. Maintenir le contraste même avec un fond pastel.
-  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
-    const v = parseInt(color.slice(i, i + 2), 16) / 255;
-    return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
-  });
   return {
-    "--tint": color, "--on-tint": .2126 * r + .7152 * g + .0722 * b > .179 ? "#000000" : "#ffffff",
+    "--tint": color, "--on-tint": contrast(color),
   } as CSSProperties;
 }
 
@@ -34,6 +30,21 @@ export function Pass({ fields: source, card, preview, children, demo }: Props) {
   const logo = preview ? preview.logo : logoSource(fields.logoId);
   const { current, rewardsAvailable: gifts, remaining } = progress(card?.balance ?? preview?.balance ?? 0, fields.threshold);
   const format = preview?.format ?? "web";
+  if (format === "apple") {
+    const { score,reward,status } = appleFields(fields,preview!.balance);
+    return <article className="pass pass-apple" style={theme(fields.color)} aria-label={t.label}>
+      <div className="pass-face">
+        <div className="pass-heading">
+          <Image className="shop-logo" unoptimized alt="" src={logo || "/brand/icon-192.png"} width={50} height={50} />
+          <bdi dir="auto">{fields.merchantName}</bdi>
+        </div>
+        <p>{score.label}</p><strong dir="ltr" style={{fontSize:"2rem"}}>{score.value}</strong>
+        <div className="pass-numbers">{[reward,status].map(field =>
+          <div key={field.key}><small>{field.label}</small><div><bdi>{field.value}</bdi></div></div>)}</div>
+      </div>
+      <div className="pass-paper"><div className="dummy-qr"><QrCode size={80} aria-hidden />{ary.program.previewCode}</div></div>
+    </article>;
+  }
   const stamps = fields.threshold <= 12 && format === "web";
   const shown = gifts && !current ? fields.threshold : current;
   return <article className={"pass pass-" + format} style={theme(fields.color)} aria-label={t.label}>

@@ -78,7 +78,7 @@ Avec PostgreSQL 18 local, Chrome installé et `PW_CHANNEL=chrome` ou Chromium Pl
 
 - Sur mobile, créer un café avec logo et couleur personnalisée. Contrôler 9 visites et « قهوة فابور » après rechargement. Modifier dans un autre onglet avant confirmation. Vérifier le conflit, recharger et activer. Ouvrir l’inscription puis la carte. Essayer un titre mixte long à 100 points.
 - À 4/5, changer de modèle puis réinitialiser et enregistrer. Vérifier le lien, le QR et le solde, puis créditer une visite et remettre le cadeau. Tester les refus STAFF, propriétaire étranger, suspension, image et couleur invalides.
-- Avec deux passes de test sur Android, remplacer puis retirer le logo, vérifier le repli et les soldes indépendants après reprise. Comparer l’état de la classe et le délai réel du téléphone. Le rendu Apple reste une illustration locale.
+- Avec deux passes de test sur Android, remplacer puis retirer le logo, vérifier le repli et les soldes indépendants après reprise. Comparer l’état de la classe et le délai réel du téléphone. Le rendu Apple reste indicatif. Depuis le [lot 05](apple-wallet.md), il reprend les champs du pass signé. Le titre complet figure au dos du pass.
 
 ## Retour arrière
 

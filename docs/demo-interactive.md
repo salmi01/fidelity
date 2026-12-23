@@ -1,5 +1,7 @@
 # Cliyan V2 · Essayer la carte avant l’inscription
 
+Pour la variante Apple du lot 05, suivre le [guide Apple Wallet](apple-wallet.md). Les paramètres, sessions et quotas Google ci-dessous concernent uniquement la variante Google. Lorsque les deux options sont disponibles, une simulation liée utilise un seul fournisseur à la fois.
+
 La page `/#demo` est prérendue. La simulation web est disponible sans compte et sans configuration Google. Le café démarre à 7/9. Deux visites, une remise puis une nouvelle simulation donnent 8, 9, 0 puis 7. Le nom vide affiche Café Atlas. Les dix activités, suggestions, tampons, couleurs et règles de présentation viennent du [lot 03](personnalisation.md). Au-delà de douze points, le compteur utilise une barre.
 
 Les modifications restent dans le navigateur. Le panneau facultatif se charge à son ouverture. Le changement d’activité demande confirmation si les suggestions ont été modifiées. La remise débite une fois, le redémarrage conserve le design, la remise à zéro complète restaure l’exemple. Le pictogramme ne contient aucune donnée. Le lien vers `/sign-up` redirige les comptes connectés vers `/app`. Les règles pilote restent en vigueur. Aucune création automatique, aucun transfert de données de démonstration.

@@ -59,3 +59,7 @@ COMMIT;
 
 GRANT EXECUTE ON FUNCTION public.demo_command(text,text,text,jsonb,jsonb),
   public.demo_finish(uuid,uuid,integer,boolean),public.demo_clean() TO dima_app;
+
+GRANT EXECUTE ON FUNCTION public.apple_issue(text,uuid,text,boolean),public.apple_read(text,uuid),
+  public.apple_register(text,uuid,text,text),public.apple_list(text,text,bigint),
+  public.apple_claim(text,uuid),public.apple_finish(uuid,text) TO dima_app;

@@ -13,9 +13,9 @@ export function rateBucket(request: Request, action: string, actor = "") {
     .update(action + ":" + (actor || source)).digest("hex");
 }
 
-export async function limit(request: Request, action: "join" | "recover" | "scan" | "invite" | "wallet" | "logo", actor = "") {
+export async function limit(request: Request, action: "join" | "recover" | "scan" | "invite" | "apple" | "passkit" | "wallet" | "logo", actor = "") {
   const bucket = rateBucket(request, action, actor);
   const [row] = await db().$queryRaw<{ total: number }[]>`SELECT public.count_attempt(${bucket}) AS total`;
-  const limits = { join: 20, recover: 10, scan: 40, invite: 20, wallet: 10, logo: 10 };
+  const limits = { join: 20, recover: 10, scan: 40, invite: 20, apple: 10, passkit: 120, wallet: 10, logo: 10 };
   if (!row || row.total > limits[action]) throw new AccessError("RATE_LIMITED");
 }
