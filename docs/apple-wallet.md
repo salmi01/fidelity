@@ -1,5 +1,7 @@
 # Apple Wallet · guide de recette Cliyan V2-05
 
+Pour publier sur le domaine principal, suivre [la procédure cliyan.com](apple-production.md).
+
 Le code est livré éteint. Aucun compte Apple, abonnement, changement Google, accès public ou déploiement ne fait partie de la recette locale. La carte web reste utilisable seule. Le client n’a besoin ni de compte Cliyan ni d’application native. Seule la caisse, avec ses contrôles habituels, peut attribuer ou débiter des points.
 
 ## 1. Vérifier le lot sans compte externe
@@ -21,7 +23,16 @@ La chaîne locale est acceptée uniquement avec `ISOLATED_BUILD=1`, localhost HT
 
 ### Bilan de la recette locale
 
-Les 44 tests unitaires, 22 tests sur PostgreSQL et 29 scénarios Chrome ont réussi. Les contrôles de soldes ont trouvé zéro écart sur 13 cartes de test. Le build Next isolé sans certificat a réussi. Les traces serveur des trois routes de signature incluent Sharp et le PNG de repli. Le worker a été assemblé en mémoire avec esbuild pour Node 22 au format ESM sans avertissement. En CommonJS, esbuild signale que le client Prisma généré utilise import.meta. Vérifier le format et le démarrage de la fonction dans le contexte Netlify de recette. Aucun bundle distant testé.
+Les 45 tests unitaires, 22 tests sur PostgreSQL et 29 scénarios Chrome ont réussi. Les contrôles de soldes ont trouvé zéro écart sur 13 cartes de test. Le build Next isolé sans certificat a réussi. Les traces serveur des trois routes de signature incluent Sharp et le PNG de repli. Le worker a été assemblé en mémoire avec esbuild pour Node 22 au format ESM sans avertissement. En CommonJS, esbuild signale que le client Prisma généré utilise import.meta. Vérifier le format et le démarrage de la fonction dans le contexte Netlify de recette. Aucun bundle distant testé.
+
+### Installer une copie locale avec un vrai certificat
+
+Sous Windows, vérifier que `.env.development.local` et `.env.local` pointent tous deux vers le PostgreSQL de développement pour DATABASE_URL et ADMIN_DATABASE_URL. Contrôler séparément DIRECT_URL dans `.env.migration`. Les variables du processus sont prioritaires. Ne lancer aucun script qui charge seulement `.env` si sa cible reste distante. Pour les commandes ci-dessous, utiliser un nouveau terminal sans variables de connexion héritées, Node 22 et pnpm 10.
+
+1. Garder APP_ORIGIN à `http://localhost:3000`, les deux drapeaux Apple activés et le certificat Apple réel avec sa clé et WWDR G4. Lancer `pnpm dev`. Le mode local sans synchronisation est limité au développement, à localhost HTTP avec port et à la base dima_local sur 127.0.0.1. La vérification du certificat reste intégrale.
+2. Sur le PC, ouvrir [la démo locale](http://localhost:3000/#demo), choisir le café puis cliquer sur le badge Apple. Conserver le fichier card.pkpass sans le décompresser. Pour un test d’installation sans données client, transférer uniquement ce fichier de démonstration par [pièce jointe](https://developer.apple.com/documentation/WalletPasses/distributing-and-updating-a-pass) vers son propre compte sur l’iPhone. Dans Mail, ouvrir le fichier, toucher Ajouter, puis vérifier la carte dans Wallet. Elle expire 24 heures après la réservation.
+3. Ce pass est un instantané. Il ne contient ni webServiceURL ni authenticationToken. Tester les transitions dans la page et télécharger à nouveau pour obtenir une autre copie. Pour repartir à zéro, terminer la session et retirer la carte du téléphone.
+4. Pour la synchronisation, utiliser un accès HTTPS de recette sécurisé et stable vers le serveur local avec certificat TLS reconnu sur l’iPhone. Ne pas publier directement le serveur de développement. Utiliser un proxy contrôlé vers un serveur Next de recette, conserver le chemin, Origin, Authorization et les cookies. Restreindre les accès interactifs aux testeurs et laisser les routes machine /api/apple/v1 accessibles à Wallet sans écran de connexion. Définir APP_ORIGIN sur l’origine publique exacte, sans slash final, pour le build et le processus serveur, tout en maintenant les trois connexions SQL locales. Avec les variables locales vérifiées, exécuter `pnpm build` puis `pnpm start -H localhost -p 3000` après arrêt de dev. Ouvrir cette origine dans Safari, ajouter un **nouveau** pass et suivre la section 6. Ni localhost ni un changement d’origine après émission ne permettent de synchroniser la copie locale précédente.
 
 ## 2. Préparer Apple Developer
 

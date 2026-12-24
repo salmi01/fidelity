@@ -17,6 +17,15 @@ const card:RecordData={serial:randomUUID(),revision:"1",changed:new Date().toISO
   design:{merchantName:"Café قهوة",title:"مكافأة",color:"#ffffff",threshold:9,rewardLabel:"Café مجاني",icon:null,logoId:null},
   expires:null,step:0,blocked:false,balance:0,cardId:randomUUID(),merchantId:randomUUID(),qrVersion:1,lookupCode:"ABCDEFGHIJKLMNOP"};
 
+it("omet les identifiants du service sur une copie locale hors ligne",async()=>{
+  const pass=inspectPass(await signPass({...config,offline:true},card,key),env.APPLE_WWDR_DER);
+  expect("webServiceURL" in pass || "authenticationToken" in pass).toBe(false);
+  expect(pass.barcodes[0].message===signedQr(card,key)).toBe(true);
+  const dev={...env,ISOLATED_BUILD:"0",NODE_ENV:"development",DATABASE_URL:"postgresql://test@127.0.0.1:55438/dima_local"};
+  expect(!!appleConfig(dev)).toBe(false); // Autorité fictive interdite hors suite isolée.
+  expect(!!appleConfig(dev,"service")).toBe(false);
+});
+
 it("sépare les interrupteurs, le service et les certificats",()=>{
   for(const apple of ["true","false"]) for(const google of ["true","false"]) {
     const settings={...env,APPLE_WALLET_ENABLED:apple,GOOGLE_WALLET_ENABLED:google,GOOGLE_WALLET_DEMO_ENABLED:"true"};

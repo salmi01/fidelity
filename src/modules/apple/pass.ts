@@ -52,7 +52,8 @@ export async function signPass(config: Apple, data: RecordData, qrKey: string) {
     organizationName: org, description: trial ? org : fields.title,
     logoText: trial ? org : fields.merchantName, backgroundColor: rgb(fields.color),
     foregroundColor: ink, labelColor: ink, passTypeIdentifier: config.type, teamIdentifier: config.team,
-    authenticationToken: config.token(data.serial), webServiceURL: config.url, serialNumber: data.serial,
+    serialNumber: data.serial,
+    ...(!config.offline && { authenticationToken: config.token(data.serial), webServiceURL: config.url }),
     voided: !!data.blocked, sharingProhibited: true,
   });
   const store = new PassType("storeCard");

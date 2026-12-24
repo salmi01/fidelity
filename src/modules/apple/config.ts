@@ -13,7 +13,13 @@ export function appleConfig(env: Env, mode: "issue" | "demo" | "service" = "issu
     const team = env.APPLE_TEAM_ID!;
     const secret = env.APPLE_TOKEN_KEY!;
     const local = /^http:\/\/localhost:\d+$/.test(origin) && env.ISOLATED_BUILD === "1" && type === "pass.test.cliyan";
-    if ((!local && !origin.startsWith("https://")) || new URL(origin).origin !== origin ||
+    // Une carte installable depuis le poste de développement ne doit jamais
+    // demander à l'iPhone de joindre son propre localhost.
+    const offline = !local && env.NODE_ENV === "development" &&
+      /^http:\/\/localhost:\d+$/.test(origin) &&
+      /^postgres(?:ql)?:\/\/[^/]+@127\.0\.0\.1:\d+\/dima_local$/.test(env.DATABASE_URL ?? "");
+    if (offline && mode === "service") return;
+    if ((!local && !offline && !origin.startsWith("https://")) || new URL(origin).origin !== origin ||
       !/^pass\.[a-zA-Z0-9.-]{2,200}$/.test(type) || !/^[A-Z0-9]{10}$/.test(team) ||
       !/^[a-f0-9]{64}$/.test(secret) || [env.CARD_QR_SIGNING_KEY,env.RATE_LIMIT_KEY].includes(secret)) return;
     const signer = new X509Certificate(Buffer.from(env.APPLE_CERT_DER!, "base64"));
@@ -29,7 +35,8 @@ export function appleConfig(env: Env, mode: "issue" | "demo" | "service" = "issu
       [signer,chain].some(c => now < Date.parse(c.validFrom) || now >= Date.parse(c.validTo))) return;
     const scope = [origin,team,type].join("|");
     const derive = (label: string) => createHmac("sha256", Buffer.from(secret,"hex")).update(scope+"|"+label).digest();
-    return { type, team, scope, local, url: (local ? "https://wallet.example.org" : origin) + "/api/apple",
+    return { type, team, scope, local: local || offline, offline,
+      url: (local ? "https://wallet.example.org" : origin) + "/api/apple",
       certificates: { signerCert: signer.toString(), wwdr: chain.toString(),
         signerKey: key.export({ type: "pkcs1", format: "pem" }).toString() },
       token: (serial: string) => derive("pass:"+serial).toString("base64url"),

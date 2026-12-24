@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { randomBytes,createHash } from "node:crypto";
+import { randomBytes,createHash,X509Certificate } from "node:crypto";
 import { existsSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,7 +34,7 @@ export function testApple() {
   });
 }
 
-export function inspectPass(bytes:Buffer,ca:string) {
+export function inspectPass(bytes:Buffer,ca:string,expectedSigner?:string) {
   const files = unzipSync(bytes);
   const manifest = JSON.parse(Buffer.from(files["manifest.json"]!).toString());
   for (const file of Object.keys(files).filter(k => !["manifest.json","signature"].includes(k))) {
@@ -52,7 +52,9 @@ export function inspectPass(bytes:Buffer,ca:string) {
     writeFileSync(join(dir,"manifest"),files["manifest.json"]!);
     writeFileSync(join(dir,"signature"),files.signature!);
     run("cms","-verify","-binary","-inform","DER","-in","signature","-content","manifest",
-      "-CAfile","ca.pem","-purpose","any","-out","verified");
+      "-CAfile","ca.pem","-partial_chain","-purpose","any","-signer","signer.pem","-out","verified");
+    if (expectedSigner) assert.ok(new X509Certificate(readFileSync(join(dir,"signer.pem"))).raw
+      .equals(new X509Certificate(expectedSigner).raw));
     assert.ok(readFileSync(join(dir,"verified")).equals(files["manifest.json"]!));
   });
   return JSON.parse(Buffer.from(files["pass.json"]!).toString());
