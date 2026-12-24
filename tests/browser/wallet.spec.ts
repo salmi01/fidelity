@@ -87,6 +87,10 @@ test("deux navigateurs séparés, quotas et retour web", async ({ browser }) => 
 });
 
 test("bannières publiques Wallet sans identifiant client", async ({ request }) => {
+  const logo = await request.get("/brand/google-wallet.png");
+  expect(logo.headers()["content-type"]).toContain("image/png");
+  const png = await logo.body();
+  expect([png.readUInt32BE(16),png.readUInt32BE(20)]).toEqual([1200,1200]);
   for (const value of [0, 20, 100]) {
     const image = await request.get("/brand/progress/" + value + ".png");
     expect(image.headers()["content-type"]).toContain("image/png");

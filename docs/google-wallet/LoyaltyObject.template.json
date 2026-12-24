@@ -1,0 +1,17 @@
+{
+  "id": "3388000000023269786.cliyan_demo_{{generation}}",
+  "classId": "3388000000023269786.cliyan_demo_v1",
+  "state": "ACTIVE",
+  "accountName": "Démo · Café Atlas",
+  "validTimeInterval": { "end": { "date": "{{expires}}" } },
+  "disableExpirationNotification": true,
+  "textModulesData": [
+    {
+      "id": "demo",
+      "header": "غير للتجربة، ماشي كارط حقيقية",
+      "body": "Café Atlas\nملي تجمع 9 نقاط غتاخد قهوة فابور"
+    }
+  ],
+  "loyaltyPoints": { "label": "النقط ديالك", "balance": { "string": "7 / 9" } },
+  "heroImage": { "sourceUri": { "uri": "https://cliyan.com/brand/progress/78.png" } }
+}

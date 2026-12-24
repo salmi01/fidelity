@@ -24,6 +24,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "demo:card": "tsx scripts/demo-card.ts",
     "apple:check": "tsx scripts/apple-check.ts",
+    "google:prepare": "tsx scripts/google-prepare.ts",
     "wallet:run": "tsx scripts/wallet-run.ts",
     "wallet:admin": "tsx scripts/wallet-admin.ts",
     "pilot": "tsx scripts/pilot.ts"
