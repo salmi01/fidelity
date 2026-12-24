@@ -109,10 +109,21 @@ for (const width of [320, 360, 390, 768, 1440]) {
       )).toBe(true);
       const capture = (label: string) => page.screenshot({ path: ".qa/brand/" + label + "-" + width + ".png", fullPage: true });
       await capture(path.slice(1) || "home");
+      if (path === "/privacy" || path === "/terms") {
+        const main = page.getByRole("main");
+        await expect(main).toContainText("Cliyan");
+        await expect(main).toContainText("فالمغرب");
+        await expect(main).not.toContainText("هاد النص مزال مشروع");
+        const email = main.getByRole("link", { name: site.email });
+        await expect(email).toHaveAttribute("href", "mailto:support@cliyan.com");
+        await expect(email.locator("bdi")).toHaveAttribute("dir", "ltr");
+      }
       if (path === "/contact") {
+        await expect(page.locator("a.address")).toHaveAttribute("href","mailto:support@cliyan.com");
+        await expect(page.locator("main")).not.toContainText("البريد ديال الدعم مزال فالتجربة");
         await expect(page.getByText(site.email)).toHaveAttribute("dir", "ltr");
         for (const [label, subject] of contact.subjects) {
-          await expect(page.locator(".subjects").getByText(label)).toHaveAttribute("href",
+          await expect(page.locator(".subjects").getByText(label,{exact:true})).toHaveAttribute("href",
             "mailto:" + site.email + "?subject=" + encodeURIComponent(subject));
         }
       }

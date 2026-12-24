@@ -19,6 +19,5 @@ export default function Contact() {
         </a>)}
     </div>
     <p className="warning">{contact.note}</p>
-    <p>{contact.pending}</p>
   </Information>;
 }

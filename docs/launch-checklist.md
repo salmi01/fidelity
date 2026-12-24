@@ -1,6 +1,6 @@
 # Avant d’ouvrir Cliyan au public
 
-État de travail local. Les textes en darija sont des projets. Le nom de marque et le compte émetteur Google ne permettent pas d’identifier juridiquement l’exploitant. Cette liste ne vaut ni avis juridique ni attestation de conformité.
+État de travail local. Les pages en darija affichent la marque Cliyan, le public visé au Maroc et support@cliyan.com. Garder les coordonnées personnelles hors du site et vérifier les obligations de publication. Le nom de marque et le compte émetteur Google ne permettent pas d’identifier juridiquement l’exploitant. Cette liste ne vaut ni avis juridique ni attestation de conformité.
 
 ## Exploitant et données
 
@@ -15,7 +15,8 @@
 ## Domaine et mise en service
 
 - [ ] Vérifier la disponibilité et les droits sur le nom avant réservation de cliyan.com. Sécuriser le compte du titulaire, le renouvellement et l’accès DNS. Aucun achat ni réglage DNS effectué ici.
-- [ ] Créer ou raccorder support@cliyan.com. Depuis une boîte externe, essayer les trois liens de /contact, vérifier la réception, les réponses et les indésirables. Les liens ouvrent un client mail sans envoyer de message. Retirer l’avertissement uniquement après vérification.
+- [x] Adresse support@cliyan.com opérationnelle, confirmée par le propriétaire.
+- [ ] Après publication, vérifier les quatre sujets de /contact dans un client mail, les réponses et les indésirables. Aucun envoi automatique.
 - [ ] Après décision explicite de mise en service, contrôler HTTPS, redirections, origine exacte, restrictions Clerk et cookies Secure sur le vrai domaine. Ne pas utiliser de secrets ou de données de production en prévisualisation.
 - [ ] Vérifier les métadonnées générées au build. Seul / peut être indexé, avec NODE_ENV et CONTEXT à production et APP_ORIGIN égal à https://cliyan.com. Le contexte est celui de Netlify. Hors de cette combinaison le sitemap est vide et robots interdit l’exploration. Après validation des pages publiques, revoir explicitement src/site-metadata.ts et src/app/sitemap.ts ensemble. Les API, invitations, cartes et interfaces privées ne doivent jamais entrer au sitemap. Les règles robots ne protègent pas les accès.
 - [ ] Refaire la recette sur téléphones et imprimante réels, y compris scan, conservation et récupération du lien. Tester séparément les vrais fournisseurs dans un environnement de test autorisé. Le pilote et la publication Google Wallet restent des décisions distinctes.

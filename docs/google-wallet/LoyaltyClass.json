@@ -1,0 +1,20 @@
+{
+  "id": "3388000000023269786.cliyan_demo_v1",
+  "issuerName": "Cliyan",
+  "programName": "Cliyan · Démo",
+  "countryCode": "MA",
+  "reviewStatus": "DRAFT",
+  "hexBackgroundColor": "#0E3E2E",
+  "programLogo": {
+    "sourceUri": { "uri": "https://cliyan.com/brand/google-wallet.png" },
+    "contentDescription": { "defaultValue": { "language": "fr", "value": "Logo Cliyan" } }
+  },
+  "homepageUri": { "uri": "https://cliyan.com/", "description": "Cliyan" },
+  "linksModuleData": {
+    "uris": [
+      { "id": "support", "uri": "https://cliyan.com/contact", "description": "Assistance Cliyan" },
+      { "id": "privacy", "uri": "https://cliyan.com/privacy", "description": "Confidentialité" },
+      { "id": "terms", "uri": "https://cliyan.com/terms", "description": "Conditions d’utilisation" }
+    ]
+  }
+}
