@@ -8,10 +8,10 @@ type Ticket = DemoResponse & { lease?: string; issued?: boolean; error?: "SESSIO
 type Result = { ticket: Ticket }[];
 type Gateway = Pick<GoogleWallet, "issuer" | "syncDemo" | "demoId" | "createSaveLink">;
 
-export async function runDemo(db: Database, google: Gateway, limits: Limits,
+export async function runDemo(db: Database, gateway: Gateway | { issuer: string }, limits: Limits,
   command: DemoRequest | { action: "worker" }, hash: string, source: string, fresh = false): Promise<DemoResponse> {
   const [row] = await db.$queryRaw<Result>`SELECT public.demo_command(
-    ${hash},${source},${google.issuer},${JSON.stringify({ ...command, fresh })}::jsonb,${JSON.stringify(limits)}::jsonb) AS ticket`;
+    ${hash},${source},${gateway.issuer},${JSON.stringify({ ...command, fresh })}::jsonb,${JSON.stringify(limits)}::jsonb) AS ticket`;
   let ticket = row!.ticket;
   if (ticket.lease && ticket.state) {
     const { generation, version, expires } = ticket.state;
@@ -19,7 +19,8 @@ export async function runDemo(db: Database, google: Gateway, limits: Limits,
     if (budget <= 0) throw new AccessError("SESSION_INVALID");
     let ok = false;
     try {
-      await google.syncDemo(ticket.state, !!ticket.issued, AbortSignal.timeout(budget));
+      if (!("syncDemo" in gateway)) throw new AccessError("WALLET_UNAVAILABLE");
+      await gateway.syncDemo(ticket.state, !!ticket.issued, AbortSignal.timeout(budget));
       ok = true;
     } catch {
       // Ni réponse Google, ni données personnelles dans les journaux.
@@ -30,8 +31,8 @@ export async function runDemo(db: Database, google: Gateway, limits: Limits,
   }
   if (ticket.error) throw new AccessError(ticket.error);
   const { state, stale, ended } = ticket;
-  const url = command.action === "open" && state && ticket.issued && !stale
-    ? google.createSaveLink(google.demoId(state.generation)) : undefined;
+  const url = command.action === "open" && state && ticket.issued && !stale && "createSaveLink" in gateway
+    ? gateway.createSaveLink(gateway.demoId(state.generation)) : undefined;
   return { state, stale, ended, url };
 }
 

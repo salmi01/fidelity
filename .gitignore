@@ -16,3 +16,13 @@ coverage/
 .pnpm-store/
 .netlify/
 .neon
+*.p12
+*.pfx
+*.pem
+*.key
+*.csr
+*.cer
+*.pkpass
+*.der
+*.b64
+token.txt

@@ -7,6 +7,7 @@ import type { WebCard } from "@/modules/cards/service";
 import { CardError, failure, getCard, remember, requestCard } from "./card-browser";
 import { Pass } from "./pass";
 import { QRCodeSVG } from "qrcode.react";
+import { AppleButton } from "./apple-button";
 import { WalletButton } from "./wallet-button";
 
 function PersonalQr({ qr }: { qr: string }) {
@@ -41,7 +42,7 @@ function PrivateLink({ url }: { url: string }) {
   </div>;
 }
 
-export function CardView({ id, walletEnabled }: { id: string; walletEnabled: boolean }) {
+export function CardView({ id, walletEnabled, apple }: { apple: boolean; id: string; walletEnabled: boolean }) {
   const [card, setCard] = useState<WebCard>();
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
@@ -131,7 +132,12 @@ export function CardView({ id, walletEnabled }: { id: string; walletEnabled: boo
         <Expand size={18} aria-hidden />
       </button>
     </Pass>}
-    {card && walletEnabled && <WalletButton id={id} />}
+    {card && (apple || walletEnabled) && <div className="wallet-choices">
+      {apple && <form method="post" action={"/api/cards/"+id+"/wallet/apple"} className="wallet-option">
+        <AppleButton /><small>{ary.wallet.hint}</small>
+      </form>}
+      {walletEnabled && <WalletButton id={id} />}
+    </div>}
     {link && <PrivateLink url={link} />}
     <dialog className="sheet present" ref={dialog} aria-label={t.show} onClose={() => setPresenting(false)}>
       {card && <>

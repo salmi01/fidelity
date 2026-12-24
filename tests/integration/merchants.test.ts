@@ -1,3 +1,4 @@
+import { appleIntegration } from "./apple";
 import { afterAll, expect, it } from "vitest";
 import { demo, localDatabase } from "../../prisma/demo";
 import { createMerchant, listMerchants, readMerchant } from "../../src/modules/merchants/service";
@@ -641,3 +642,4 @@ it("encaisse une seule fois, empêche les écrasements et annule la transaction 
   expect((await current()).price).toBe(14500);
  }finally{await platform.$disconnect()}
 },30000);
+it("Apple, coexistence, reprise, annulation et blocage", () => appleIntegration(db,admin), 20000);

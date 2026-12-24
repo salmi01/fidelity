@@ -31,6 +31,7 @@ export const demoRequest = z.discriminatedUnion("action", [
 ]);
 export type DemoRequest = z.infer<typeof demoRequest>;
 export const snapshotSchema = z.object({
+  apple: z.boolean().optional(),
   design: designSchema, step: stepSchema, version: z.int().nonnegative(), generation: z.uuid(),
   expires: z.string(), pending: z.boolean(),
 });

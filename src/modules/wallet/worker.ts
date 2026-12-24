@@ -1,3 +1,5 @@
+import { appleConfig } from "../apple/config";
+import { pushPage } from "../apple/push";
 import { openDatabase, type Database } from "../../server/database";
 import { GoogleWallet, googleConfig } from "./google";
 import { synchronize } from "./service";
@@ -7,6 +9,29 @@ import { cleanDemo, runDemo } from "../demo/service";
 let pool: Database | undefined;
 
 export async function runWallet(maxBatches = 1) {
+  const [apple, google] = await Promise.allSettled([runApple(maxBatches),runGoogle(maxBatches)]);
+  if (google.status === "rejected") throw new Error("GOOGLE_WORKER_FAILED");
+  if (apple.status === "rejected") throw new Error("APPLE_WORKER_FAILED");
+  return { ...google.value, enabled:google.value.enabled || !!apple.value, apple:apple.value };
+}
+
+async function runApple(maxBatches: number) {
+  const config = appleConfig(process.env,"service");
+  if (!config) return;
+  pool ??= openDatabase(process.env.DATABASE_URL!);
+  const start = Date.now();
+  const result = { jobs:0, errors:0 };
+  for (let i=0;i<Math.min(12,maxBatches) && Date.now()-start<12000;i++) {
+    const page = await pushPage(pool,config);
+    result.jobs += page.count;
+    result.errors += page.errors;
+    if (page.count<8) break;
+  }
+  await cleanDemo(pool);
+  return result;
+}
+
+async function runGoogle(maxBatches: number) {
   const config = googleConfig(process.env);
   if (!config) return { enabled: false, jobs: 0 };
   const url = process.env.DATABASE_URL;

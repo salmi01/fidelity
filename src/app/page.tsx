@@ -31,7 +31,7 @@ export default function Home() {
             </div>
             <small>{site.demo.hint}</small>
           </div>
-          <Demo wallet={!!demoLimits(process.env)} />
+          <Demo apple={!!demoLimits(process.env,true)} wallet={!!demoLimits(process.env)} />
         </section>
       </div>
       <section className="frame journey" id="how">

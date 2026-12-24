@@ -9,13 +9,18 @@ import { db } from "@/server/db";
 import { mutationBody, respond } from "@/server/http";
 import { rateBucket } from "@/server/rate-limit";
 
-const name = "cliyan_demo";
+import { appleConfig } from "@/modules/apple/config";
+import { notifyApple } from "@/server/apple";
 const options = { path: "/api/demo", httpOnly: true, secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const };
 
 export function POST(request: Request) {
   return respond(async () => {
-    const limits = demoLimits(process.env);
+    const apple = new URL(request.url).searchParams.get("wallet") === "apple";
+    const name = apple ? "cliyan_apple" : "cliyan_demo";
+    const config = apple ? appleConfig(process.env,"demo") : undefined;
+    if (apple && !config) throw new AccessError("WALLET_UNAVAILABLE");
+    const limits = demoLimits(process.env,apple);
     if (!limits) throw new AccessError("WALLET_UNAVAILABLE");
     const input = demoRequest.safeParse(await mutationBody(request, 1536));
     if (!input.success) throw new AccessError("INVALID_INPUT");
@@ -27,10 +32,11 @@ export function POST(request: Request) {
     }
     const token = existing || randomBytes(32).toString("hex");
     const hash = createHash("sha256").update(token).digest("hex");
-    const google = new GoogleWallet(googleConfig(process.env)!);
+    const gateway = config ? { issuer: "apple:" + config.scope } : new GoogleWallet(googleConfig(process.env)!);
     const clear = () => jar.set(name, "", { ...options, maxAge: 0 });
     try {
-      const result = await runDemo(db(), google, limits, input.data, hash, rateBucket(request, "demo"), !existing);
+      const result = await runDemo(db(), gateway, limits, input.data, hash, rateBucket(request, apple ? "apple-demo" : "demo"), !existing);
+      if (config && result.state && !prepare && !result.stale) notifyApple(result.state.generation);
       if (result.ended) clear();
       if (result.state && !existing) jar.set(name, token, { ...options, expires: new Date(result.state.expires) });
       return result;

@@ -23,6 +23,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "demo:card": "tsx scripts/demo-card.ts",
+    "apple:check": "tsx scripts/apple-check.ts",
     "wallet:run": "tsx scripts/wallet-run.ts",
     "wallet:admin": "tsx scripts/wallet-admin.ts",
     "pilot": "tsx scripts/pilot.ts"
@@ -38,6 +39,7 @@
     "jsqr": "1.4.0",
     "lucide-react": "1.91.0",
     "next": "16.5.1",
+    "passkit-generator": "^3.7.2",
     "pg": "8.23.1",
     "qrcode.react": "4.2.0",
     "react": "19.3.1",
@@ -57,6 +59,7 @@
     "dotenv": "18.0.10",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
+    "fflate": "^0.8.4",
     "pngjs": "7.0.0",
     "prisma": "7.10.1",
     "tsx": "4.23.16",

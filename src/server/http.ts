@@ -22,6 +22,10 @@ export function requireOrigin(request: Request) {
 
 export async function mutationBody(request: Request, maxBytes = 4096): Promise<unknown> {
   requireOrigin(request);
+  return boundedJson(request, maxBytes);
+}
+
+export async function boundedJson(request: Request, maxBytes: number): Promise<unknown> {
   const invalid = new AccessError("INVALID_INPUT");
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json" ||
       !request.body) throw invalid;

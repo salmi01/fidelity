@@ -1,5 +1,9 @@
 # Cliyan · كليان · Carte de fidélité web
 
+## Cliyan V2 · lot 05
+
+[Apple Wallet](docs/apple-wallet.md) ajoute un pass storeCard depuis la carte web et une démo de 24 heures sans code de caisse. Les émissions et la maintenance sont désactivées par défaut. La migration additive `20261223000300_apple` et les droits de `prisma/grants.sql` précèdent toute activation. Les tables du schéma privé `apple` sont gérées par SQL. Google et la caisse gardent leurs parcours indépendants. Les tests locaux utilisent OpenSSL 3, une autorité temporaire, PostgreSQL isolé, Chrome et des doublures réseau. La recette iPhone reste à effectuer avec Apple Developer sur un site HTTPS isolé.
+
 ## Cliyan V2 · lot 04
 
 La [démo interactive](docs/demo-interactive.md) permet de tester les dix modèles du lot 03 sur l’accueil. Le mode web fonctionne seul. L’essai Google Wallet reste facultatif et désactivé par défaut. La classe dédiée, la migration `20261223000200_demo`, les droits, les quotas, la recette Android et le retour arrière sont détaillés dans le guide. Aucun déploiement dans ce lot.
@@ -18,7 +22,7 @@ Le dépôt contient le [cahier des charges](CODEX_MVP_FIDELITE.md) et le [bilan 
 
 Dans l’installation locale configurée, lancer `npm run dev` avec Node 22. Le script predev vérifie PostgreSQL local, voir plus bas. Garder `APP_ORIGIN=http://localhost:3000` et `GOOGLE_WALLET_ENABLED=false`. Aucun nouveau secret, service, changement DNS ou migration nécessaire pour la refonte. Les quatre pages sont prérendues. Le serveur vérifie toujours sa configuration existante au démarrage.
 
-1. Sur [l’accueil](http://localhost:3000/#demo), choisir « جرّب الكارط ديال محلك ». Entrer « قهوة Atlas », conserver le café, ajouter deux points, remettre le cadeau à 9/9 puis recommencer à 7/9. Effacer le nom pour retrouver Café Atlas. L’essai local ne crée ni carte, ni session, ni opération. Seul un clic explicite sur Google Wallet peut ouvrir une session de démo isolée de 24 h. Les liens et la FAQ restent utilisables sans JavaScript.
+1. Sur [l’accueil](http://localhost:3000/#demo), choisir « جرّب الكارط ديال محلك ». Entrer « قهوة Atlas », conserver le café, ajouter deux points, remettre le cadeau à 9/9 puis recommencer à 7/9. Effacer le nom pour retrouver Café Atlas. L’essai local ne crée ni carte, ni session, ni opération. Seul un clic explicite sur un bouton Wallet peut ouvrir une session de démo isolée de 24 h. Les liens et la FAQ restent utilisables sans JavaScript.
 2. Tester la connexion et l’inscription. Un compte seul ne donne pas le droit de créer un commerce. Les [demandes d’activation, d’aide et de confidentialité](http://localhost:3000/contact) ouvrent le logiciel de messagerie. La réception par support@cliyan.com reste à vérifier.
 3. Lire les projets de [confidentialité](http://localhost:3000/privacy) et de [conditions](http://localhost:3000/terms) depuis le pied de page, l’inscription et l’obtention de carte. Les textes sont dans `src/i18n/`.
 4. Pour la recette isolée, exécuter successivement `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` puis `pnpm test:local` avec `$env:PW_CHANNEL = "chrome"` sous Windows. Les captures du site sont sous `.qa/brand/`. Ne pas publier le dossier de recette.
