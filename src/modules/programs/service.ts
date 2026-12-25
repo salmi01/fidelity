@@ -14,7 +14,7 @@ const select = {
 async function memberProgram(tx: Prisma.TransactionClient, actor: string, merchantId: string) {
   const member = await tx.membership.findFirst({
     where: { merchantId, clerkUserId: actor, active: true, merchant: { status: "ACTIVE" } },
-    select: { role: true, merchant: { select: { name: true, program: { select } } } },
+    select: { role: true, merchant: { select: { name: true, cardProfile: true, program: { select } } } },
   });
   if (!member?.merchant.program) throw new AccessError("NOT_FOUND");
   const program = member.merchant.program;
@@ -24,7 +24,7 @@ async function memberProgram(tx: Prisma.TransactionClient, actor: string, mercha
     sync = result?.state ?? "PENDING";
   }
   // Les deux identifiants sont contraints par les listes SQL et Zod.
-  return { role: member.role, program: { ...program, merchantName: member.merchant.name, sync } as Program };
+  return { role: member.role, program: { ...program, ...(member.role === "OWNER" && {profile: member.merchant.cardProfile}), merchantName: member.merchant.name, sync } as Program };
 }
 
 export function readProgram(db: Database, actor: string, merchantId: string): Promise<Program> {

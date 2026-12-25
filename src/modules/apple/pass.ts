@@ -4,6 +4,10 @@ import { PKPass, PassType } from "passkit-generator";
 import sharp from "sharp";
 import { ary } from "../../i18n/ary";
 import type { Database } from "../../server/database";
+import { stampImage } from "../cards/stamp-art";
+import { cardProgress } from "../cards/display";
+import { profileRows, type PublicProfile } from "../merchants/profile";
+import { points } from "../../i18n/format";
 import { signedQr } from "../cards/crypto";
 import { balance, type Step } from "../demo/model";
 import { presentation, type Presentation } from "../programs/presentation";
@@ -11,6 +15,7 @@ import type { Apple } from "./config";
 import { appleFields, contrast } from "./fields";
 
 export type RecordData = {
+  firstName?: string | null; memberId?: string; profile?: PublicProfile;
   serial: string; revision: string; ambiguous?: boolean; changed: string; design: Presentation; logo: string | null;
   expires: string | null; step: Step; blocked: boolean; balance: number;
   cardId: string; merchantId: string; lookupCode: string; qrVersion: number;
@@ -48,7 +53,12 @@ export async function signPass(config: Apple, data: RecordData, qrKey: string) {
   const trial = !!data.expires;
   const org = trial ? "Cliyan · Démo" : fields.merchantName;
   const ink = rgb(contrast(fields.color));
-  const pass = new PKPass(await artwork(data.logo),config.certificates,{
+  const files = await artwork(data.logo);
+  const display = cardProgress(trial ? balance(fields.threshold,data.step) : data.balance, fields.threshold);
+  if (!trial) await Promise.all(([1,2,3] as const).map(async scale => {
+    files[scale === 1 ? "strip.png" : "strip@"+scale+"x.png"] = await stampImage(fields.color, fields.threshold, display.filled, scale);
+  }));
+  const pass = new PKPass(files,config.certificates,{
     organizationName: org, description: trial ? org : fields.title,
     logoText: trial ? org : fields.merchantName, backgroundColor: rgb(fields.color),
     foregroundColor: ink, labelColor: ink, passTypeIdentifier: config.type, teamIdentifier: config.team,
@@ -58,7 +68,19 @@ export async function signPass(config: Apple, data: RecordData, qrKey: string) {
   });
   const store = new PassType("storeCard");
   const { score, reward, status } = appleFields(fields,trial ? balance(fields.threshold,data.step) : data.balance,data.blocked);
-  store.primaryFields.push(score);
+  if (trial) store.primaryFields.push(score);
+  else {
+    store.headerFields.push({...score,value:display.counter});
+    store.backFields.push({key:"next", label:ary.card.reward, value:data.blocked ? ary.wallet.blocked : display.next},
+      {key:"rule",label:"كيفاش كتخدم الكارط",value:ary.wallet.rule(points(fields.threshold),fields.rewardLabel)});
+    if (data.memberId) store.backFields.push({key:"member",label:"رقم العضوية",value:data.memberId});
+    if (data.firstName) store.backFields.push({key:"firstName",label:"السّمية",value:data.firstName});
+    for (const row of profileRows(data.profile)) {
+      const escaped = row.href?.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+      store.backFields.push({key:row.key,label:row.label,value:row.value,
+        ...(escaped && { attributedValue:'<a href="'+escaped+'">'+row.label+'</a>' })});
+    }
+  }
   store.secondaryFields.push(reward,status);
   store.backFields.push({ key: "title", value: trial ? org : fields.title }, { ...reward,key:"fullReward" });
   if (data.expires) {

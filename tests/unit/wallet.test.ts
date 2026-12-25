@@ -46,7 +46,7 @@ it("vérifie la classe avant le PATCH, publie le logo versionné et rétablit le
   await expect(send(logoId)).rejects.toMatchObject({code:"CONFIG"});
   expect(writes).toEqual(["https://loyalty.example.org/brand/logos/"+logoId+".png",env.GOOGLE_WALLET_LOGO_URL]
     .map(uri => ({issuerName:card.merchantName,programName:card.title,hexBackgroundColor:card.color,
-      reviewStatus:"UNDER_REVIEW",programLogo:{sourceUri:{uri}}})));
+      textModulesData:[],linksModuleData:{uris:[]},reviewStatus:"UNDER_REVIEW",programLogo:{sourceUri:{uri}}})));
 });
 
 it("ignore les clés si désactivé, valide la configuration avant tout réseau", async () => {
@@ -80,8 +80,10 @@ it("signe les JWT, réutilise la classe et l'objet et synchronise un solde absol
   };
   const google = new GoogleWallet(googleConfig(env)!, http);
   const signal = AbortSignal.timeout(5000);
-  await google.syncDesign({ ...card, logoId: null }, signal);
-  await google.syncCard(card, "qr-test", signal);
+  await google.syncDesign({ ...card, logoId: null, profile:{hours:"8–18",whatsapp:"+212600000001"} }, signal);
+  await google.syncCard({...card,firstName:"نور",memberId:"public-member"}, "qr-test", signal);
+  expect(calls[1]?.body).toMatchObject({textModulesData:[{id:"hours",body:"8–18"}],
+    linksModuleData:{uris:[{id:"whatsapp",uri:"https://wa.me/212600000001"}]}});
   expect(calls[0]?.method).toBe("GET");
   expect(calls[1]?.body).toMatchObject({ id: "123.dima_program_def", programName: card.title });
   expect(calls[2]).toMatchObject({ method: "PATCH", url: expect.stringMatching(/loyaltyClass\/123\.dima_program_def$/),
@@ -91,8 +93,8 @@ it("signe les JWT, réutilise la classe et l'objet et synchronise un solde absol
   for (const index of [3, 5]) {
     expect(calls[index]?.body).toMatchObject({ loyaltyPoints: { balance: { int: null, string: "8 / 10" } } });
   }
-  expect(calls[4]?.body).toMatchObject({ id: card.externalId, classId: "123.dima_program_def",
-    heroImage: { sourceUri: { uri: "https://loyalty.example.org/brand/progress/80.png" } },
+  expect(calls[4]?.body).toMatchObject({ accountName:"نور", accountId:"public-member", id: card.externalId, classId: "123.dima_program_def",
+    heroImage: { sourceUri: { uri: "https://loyalty.example.org/brand/stamps/v1-006555-10-8.png" } },
     barcode: { type: "QR_CODE", value: "qr-test", alternateText: card.lookupCode }, loyaltyPoints: { balance: { string: "8 / 10" } } });
   const link = google.createSaveLink(card.externalId);
   expect(link.length).toBeLessThan(1800);

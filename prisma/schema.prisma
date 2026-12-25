@@ -71,6 +71,7 @@ model PilotAccess {
 }
 
 model Merchant {
+  cardProfile Json @default("{}") @map("card_profile")
   subscription Subscription?
   payments     Payment[]
   notes        PlatformNote[]
@@ -181,6 +182,8 @@ enum CardStatus {
 }
 
 model Card {
+  firstName String? @map("first_name")
+  memberId String @unique @default(dbgenerated("new_member_id()")) @map("member_id") @db.VarChar(20)
   passes       WalletPass[]
   operations   Operation[]
   id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -270,6 +273,7 @@ model WalletPass {
 }
 
 model WalletJob {
+  refreshRequested Boolean @default(false) @map("refresh_requested")
   merchantId    String     @map("merchant_id") @db.Uuid
   cardId        String     @map("card_id") @db.Uuid
   provider      String

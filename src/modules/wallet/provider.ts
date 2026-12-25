@@ -1,8 +1,12 @@
+import type { PublicProfile } from "../merchants/profile";
+
 export type WalletDesign = {
+  profile?: PublicProfile; ruleThreshold?: number; ruleReward?: string;
   programId: string; merchantName: string; title: string; color: string; logoId: string | null;
 };
 
 export type WalletCard = {
+  memberId?: string; firstName?: string | null;
   merchantId: string; cardId: string; programId: string; merchantName: string;
   title: string; color: string; rewardLabel: string; threshold: number;
   balance: number; version: number; qrVersion: number; externalId: string;

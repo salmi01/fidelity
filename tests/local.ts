@@ -86,6 +86,7 @@ try {
   cli("tsx/dist/cli.mjs", ["scripts/check-balances.ts"], { DIRECT_URL: direct });
   await sql(direct, readFileSync("prisma/verify-lot-04.sql", "utf8"));
   await sql(direct, readFileSync("prisma/verify-lot-05.sql", "utf8"));
+  await sql(direct, readFileSync("prisma/verify-lot-06.sql", "utf8"));
   cli("tsx/dist/cli.mjs", ["tests/measure-wallet.ts"], testDb);
 
   if (!process.argv.includes("--db-only")) {
