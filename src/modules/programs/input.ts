@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PublicProfile, ShopProfile } from "../merchants/profile";
 import { merchantName } from "../merchants/input";
 
 export const sectors = ["cafe", "snack", "restaurant", "barber", "beauty", "wash", "bakery", "clothing", "perfume", "general"] as const;
@@ -31,12 +32,12 @@ export const confirmation = programFields.extend({
 export type ProgramFields = z.infer<typeof programFields>;
 export type Design = { icon: Stamp | null; logoId: string | null };
 export type SyncState = "DISABLED" | "UNISSUED" | "PENDING" | "RETRY" | "FAILED" | "SYNCED";
-export type Program = {
+export type Program = { profile?: ShopProfile } & {
   [K in keyof ProgramFields]: ProgramFields[K] | null;
 } & Design & {
   id: string; merchantName: string; sector: Sector | null; revision: number;
   status: "ACTIVE" | "DRAFT"; sync: SyncState;
 };
-export type Offer = ProgramFields & Design & { programId: string; merchantName: string };
+export type Offer = ProgramFields & Design & { profile?: PublicProfile; programId: string; merchantName: string };
 
 export const logoPath = (id: string) => "/brand/logos/" + id + ".png";

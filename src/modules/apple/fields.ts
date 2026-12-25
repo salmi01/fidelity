@@ -1,3 +1,4 @@
+import { cardProgress } from "../cards/display";
 import { ary } from "../../i18n/ary";
 import type { Presentation } from "../programs/presentation";
 
@@ -12,7 +13,7 @@ export function contrast(color: string) {
 export function appleFields(fields: Presentation, balance: number, blocked = false) {
   const t = ary.card;
   return {
-    score: { key: "balance", label: t.balance, value: balance + "/" + fields.threshold },
+    score: { key: "balance", label: t.balance, value: cardProgress(balance,fields.threshold).filled + "/" + fields.threshold },
     reward: { key: "reward", label: t.reward, value: fields.rewardLabel },
     status: { key: "status", label: t.gifts, value: blocked ? ary.wallet.blocked :
       String(Math.floor(balance / fields.threshold)) },

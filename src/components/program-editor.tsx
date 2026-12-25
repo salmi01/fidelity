@@ -9,6 +9,8 @@ import { points } from "@/i18n/format";
 import { merchantName } from "@/modules/merchants/input";
 import { icons, maxLogoBytes, programFields, sectors, type Program, type Sector } from "@/modules/programs/input";
 import { catalog, defaults, editorValues, logoSource, modelFields, palette, presentation } from "@/modules/programs/presentation";
+import { publicValues, shopProfileInput } from "@/modules/merchants/profile";
+import { ProfileEditor } from "./profile-editor";
 import { Poster } from "./poster";
 import { ProgramPreview } from "./program-preview";
 import { Stamp } from "./stamp";
@@ -53,6 +55,8 @@ function localLogo(file: File) {
 
 export function ProgramEditor({ merchant, program, origin, children }: Props) {
   const [published, setPublished] = useState(program);
+  const [profileBase, setProfileBase] = useState(program.profile ?? {});
+  const [profile, setProfile] = useState(program.profile ?? {});
   const [values, setValues] = useState(() => editorValues(program));
   const [upload, setUpload] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -77,12 +81,13 @@ export function ProgramEditor({ merchant, program, origin, children }: Props) {
   const fields = programFields.safeParse({ title: values.title, color: values.color,
     threshold: Number(values.threshold), rewardLabel: values.rewardLabel });
 
+  const profileDirty = JSON.stringify(profile) !== JSON.stringify(profileBase);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !profileDirty) return;
     function warn(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = true; }
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, profileDirty]);
 
   function change(patch: Partial<Values>) {
     setSaved(false);
@@ -93,6 +98,10 @@ export function ProgramEditor({ merchant, program, origin, children }: Props) {
   }
 
   function restore(next: Program) {
+    if (!profileDirty) {
+      setProfileBase(next.profile ?? {});
+      setProfile(next.profile ?? {});
+    }
     setPublished(next);
     setValues(editorValues(next));
     setUpload(undefined);
@@ -103,11 +112,17 @@ export function ProgramEditor({ merchant, program, origin, children }: Props) {
     setError("");
   }
 
+  function applyModel(sector: Sector, rules: boolean) {
+    const model = modelFields(sector, rules);
+    const previousColor = values.sector ? catalog[values.sector][0] : defaults.color;
+    change({...model, color: values.color === previousColor && !published.color ? model.color : values.color});
+  }
+
   function selectModel(sector: Sector) {
     if (!active && (rulesEdited || published.rewardLabel || published.threshold !== null)) {
       setModel(sector);
       choice.current?.showModal();
-    } else change(modelFields(sector, !active));
+    } else applyModel(sector, !active);
   }
 
   async function importLogo(selected?: File) {
@@ -279,16 +294,20 @@ export function ProgramEditor({ merchant, program, origin, children }: Props) {
             </div>
             {active && <small className="sync-state">{t.sync[published.sync]}</small>}
           </form> : <a href={joinUrl} className="btn primary">{t.joinPage}</a>}
+          {owner && <ProfileEditor previous={profileBase} profile={profile} revision={published.revision}
+            url={"/api/merchants/"+merchant.id+"/profile"} onChange={setProfile} onSave={(next,revision) => {
+              setProfileBase(next); setProfile(next); setPublished(current => ({...current,profile:next,revision}));
+            }} />}
           {active && owner && <Poster offer={presentation(published)} name={published.merchantName} url={joinUrl} />}
         </div>
-        <ProgramPreview fields={preview} logo={logo} owner={owner} />
+        <ProgramPreview profile={publicValues(shopProfileInput.safeParse(profile).data ?? {})} fields={preview} logo={logo} owner={owner} />
       </div>}
     {!active && children}
     <dialog ref={choice} className="sheet" aria-labelledby="model-title">
       <h2 id="model-title">{t.model}</h2>
       <p>{ary.card.rule(points(catalog[model][2]))} <strong>{t.suggestions[model]}</strong></p>
-      <button className="btn primary" onClick={() => { change(modelFields(model, false)); choice.current?.close(); }}>{t.keepRules}</button>
-      <button className="btn outline" onClick={() => { change(modelFields(model, true)); choice.current?.close(); }}>{t.useRules}</button>
+      <button className="btn primary" onClick={() => { applyModel(model, false); choice.current?.close(); }}>{t.keepRules}</button>
+      <button className="btn outline" onClick={() => { applyModel(model, true); choice.current?.close(); }}>{t.useRules}</button>
       <button className="flat" onClick={() => choice.current?.close()}>{ary.back}</button>
     </dialog>
     <dialog ref={reset} className="sheet" aria-labelledby="reset-title">

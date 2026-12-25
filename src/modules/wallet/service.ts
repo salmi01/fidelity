@@ -9,13 +9,14 @@ type DesignJob = WalletDesign & { leaseToken: string; revision: number; issuer: 
 type Status = "STALE" | "QUEUED" | "DONE" | "FAILED" | "RETRY";
 type Pass = { externalId: string; state: "PENDING" | "ACTIVE" | "INACTIVE" };
 
-export function claim(db: Database, target: string | null) {
-  return db.$queryRaw<Job[]>`SELECT * FROM public.wallet_claim_branded(${target}::uuid)`;
+export async function claim(db: Database, target: string | null) {
+  const rows = await db.$queryRaw<{data:Job}[]>`SELECT data FROM public.enriched_jobs(${target}::uuid) AS data`;
+  return rows.map(row => row.data);
 }
 
 export async function claimDesign(db: Database, programId: string | null) {
-  const [job] = await db.$queryRaw<DesignJob[]>`SELECT * FROM public.claim_design(${programId}::uuid)`;
-  return job;
+  const [row] = await db.$queryRaw<{data:DesignJob}[]>`SELECT data FROM public.enriched_design(${programId}::uuid) AS data`;
+  return row?.data;
 }
 
 export async function deliverDesign(db: Database, provider: WalletProvider, job: DesignJob,

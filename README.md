@@ -1,5 +1,9 @@
 # Cliyan · كليان · Carte de fidélité web
 
+## Cliyan V2 · lot 06
+
+Le propriétaire peut publier ses coordonnées sur les cartes web, Google Wallet et Apple Wallet. Le client peut ajouter, modifier ou effacer son prénom. La migration, les vérifications et la recette sur téléphone figurent dans le [guide des cartes enrichies](docs/cartes-enrichies.md).
+
 ## Cliyan V2 · lot 05
 
 [Apple Wallet](docs/apple-wallet.md) ajoute un pass storeCard depuis la carte web et une démo de 24 heures sans code de caisse. Les émissions et la maintenance sont désactivées par défaut. La migration additive `20261223000300_apple` et les droits de `prisma/grants.sql` précèdent toute activation. Les tables du schéma privé `apple` sont gérées par SQL. Google et la caisse gardent leurs parcours indépendants. Les tests locaux utilisent OpenSSL 3, une autorité temporaire, PostgreSQL isolé, Chrome et des doublures réseau. La recette iPhone reste à effectuer avec Apple Developer sur un site HTTPS isolé.

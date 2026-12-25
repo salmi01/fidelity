@@ -228,3 +228,15 @@ dialog::backdrop { background: #002b24a3; backdrop-filter: blur(4px); }
   .poster strong { font-size: 23pt; }
   .poster canvas { inline-size: 96mm !important; }
 }
+
+.shop-profile summary, .shop-details summary { cursor:pointer; font-weight:700; min-height:44px; }
+.shop-profile fieldset > div { margin-block:1rem; }
+.shop-profile .share-field { display:flex !important; gap:.6rem; align-items:center; min-height:44px; }
+.shop-profile .share-field input { width:1.25rem; min-height:0; height:1.25rem; }
+.shop-details { text-align:start; overflow-wrap:anywhere; min-inline-size:0; }
+.shop-details dl { margin:0; }
+.shop-details dl > div { padding-block:.5rem; border-block-end:1px solid var(--border); }
+.shop-details dd { margin:0; }
+.shop-details dd a { display:inline-flex; align-items:center; min-height:44px; }
+.pass .stamps { flex-wrap:wrap; }
+.stamp-strip { width:100%; height:auto; display:block; }

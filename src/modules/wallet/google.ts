@@ -2,7 +2,8 @@ import { createPrivateKey, sign, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import { ary } from "../../i18n/ary";
 import { points } from "../../i18n/format";
-import { progress } from "../cards/progress";
+import { cardProgress, stampPath } from "../cards/display";
+import { profileRows } from "../merchants/profile";
 import { logoPath } from "../programs/input";
 import { balance, type Snapshot } from "../demo/model";
 import { site } from "../../i18n/site";
@@ -120,7 +121,12 @@ export class GoogleWallet implements WalletProvider {
     const id = this.issuer + ".dima_program_" + design.programId;
     const path = "loyaltyClass/" + id;
     const origin = "https://" + this.config.origin;
+    const rows = profileRows(design.profile);
+    const rule = design.ruleThreshold && design.ruleReward ? [{id:"rule", header:"كيفاش كتخدم الكارط",
+      body:ary.wallet.rule(points(design.ruleThreshold),design.ruleReward)}] : [];
     const fields = {
+      textModulesData: [...rule, ...rows.filter(row => !row.href).map(row => ({id:row.key,header:row.label,body:row.value}))],
+      linksModuleData: { uris: rows.filter(row => row.href).map(row => ({id:row.key,description:row.label,uri:row.href})) },
       issuerName: design.merchantName, programName: design.title, reviewStatus: "UNDER_REVIEW",
       hexBackgroundColor: design.color,
       programLogo: { sourceUri: { uri: design.logoId ? origin + logoPath(design.logoId) : this.config.logo } },
@@ -136,20 +142,20 @@ export class GoogleWallet implements WalletProvider {
     const send = await this.authorize(signal);
     const id = card.externalId;
     const classId = this.issuer + ".dima_program_" + card.programId;
-    const { current, rewardsAvailable } = progress(card.balance, card.threshold);
-    const percent = rewardsAvailable ? 100 : Math.round(current * 100 / card.threshold);
+    const display = cardProgress(card.balance, card.threshold);
     const origin = "https://" + this.config.origin;
     const fields = {
-      loyaltyPoints: { label: rewardsAvailable ? ary.card.gifts : ary.wallet.label,
-        balance: { string: rewardsAvailable ? String(rewardsAvailable) : current + " / " + card.threshold } },
+      ...(card.memberId && { accountId: card.memberId }),
+      ...(card.firstName && {accountName:card.firstName}),
+      loyaltyPoints: { label: ary.wallet.label, balance: { string: display.counter } },
       barcode: { type: "QR_CODE", value: qr, alternateText: card.lookupCode },
-      heroImage: { sourceUri: { uri: origin + "/brand/progress/" + percent + ".png" } },
+      heroImage: { sourceUri: { uri: origin + stampPath(card.color, card.threshold, display.filled) } },
       textModulesData: [{ id: "reward", header: card.rewardLabel,
-        body: ary.wallet.rule(points(card.threshold), card.rewardLabel) + "\n" + ary.wallet.label + " " + card.balance }],
+        body: display.next + "\n" + ary.card.gifts + " " + display.rewardsAvailable }],
     };
     const path = "loyaltyObject/" + id;
     // PATCH fusionne les champs. Effacer l'ancien entier uniquement sur les objets existants.
-    const patch = { ...fields, loyaltyPoints: { ...fields.loyaltyPoints,
+    const patch = { ...fields, accountName: card.firstName || null, loyaltyPoints: { ...fields.loyaltyPoints,
       balance: { int: null, ...fields.loyaltyPoints.balance } } };
     // PATCH absolu. Sur un rejeu après perte de réponse, réutiliser l'objet existant.
     if (await send(path, "PATCH", patch, 404)) return;

@@ -77,9 +77,13 @@ it("évite un 304 erroné dans la même seconde",async()=>{
 
 it("vérifie CMS détaché, manifeste, images, solde absolu, QR et retrait",async()=>{
   for(const balance of [0,9,13]) {
-    const pass=inspectPass(await signPass(config,{...card,balance},key),env.APPLE_WWDR_DER);
-    expect(pass.storeCard.primaryFields[0].value).toBe(balance+"/9");
+    const pass=inspectPass(await signPass(config,{...card,balance,firstName:"نور",memberId:"public-member",profile:{hours:"8–18",whatsapp:"+212600000001"}},key),env.APPLE_WWDR_DER);
+    expect(pass.storeCard.headerFields[0].value).toBe((balance === 13 ? 4 : balance)+" / 9");
     expect(pass.storeCard.secondaryFields[1].value).toBe(balance>=9?"1":"0");
+    expect(pass.storeCard.backFields).toEqual(expect.arrayContaining([
+      expect.objectContaining({key:"member",value:"public-member"}), expect.objectContaining({key:"firstName",value:"نور"}),
+      expect.objectContaining({key:"whatsapp",attributedValue:expect.stringContaining("https://wa.me/212600000001")})
+    ]));
     expect(pass.logoText).toBe(card.design.merchantName);
     expect(pass.barcodes[0].message===signedQr(card,key)).toBe(true);
     expect(pass.barcodes[0].altText===card.lookupCode).toBe(true);

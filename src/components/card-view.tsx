@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ary } from "@/i18n/ary";
 import type { WebCard } from "@/modules/cards/service";
 import { CardError, failure, getCard, remember, requestCard } from "./card-browser";
+import { points } from "@/i18n/format";
+import { ProfileDetails } from "./profile-details";
 import { Pass } from "./pass";
 import { QRCodeSVG } from "qrcode.react";
 import { AppleButton } from "./apple-button";
@@ -138,6 +140,30 @@ export function CardView({ id, walletEnabled, apple }: { apple: boolean; id: str
       </form>}
       {walletEnabled && <WalletButton id={id} />}
     </div>}
+    {card && <>
+      <section className="sheet shop-details">
+        <h3>كيفاش كتخدم الكارط</h3>
+        <p>{ary.wallet.rule(points(card.threshold),card.rewardLabel)}</p>
+        <div>رقم العضوية · <bdi dir="ltr">{card.memberId}</bdi></div>
+        {card.firstName && <p>السّمية · <bdi>{card.firstName}</bdi></p>}
+        <details><summary>بدّل ولا مسح السّمية</summary>
+          <form key={card.firstName ?? ""} onSubmit={async event => {
+            event.preventDefault();
+            const firstName = new FormData(event.currentTarget).get("firstName");
+            setBusy(true);
+            try { setCard(await requestCard<WebCard>("cards/"+id,{firstName})); setError(""); setMessage(ary.program.saved); }
+            catch (cause) { setError(failure(cause)); }
+            finally { setBusy(false); }
+          }}>
+            <label>السّمية (خلّيها خاوية باش تمسحها)
+              <input name="firstName" maxLength={20} autoComplete="given-name" dir="auto" defaultValue={card.firstName ?? ""}/>
+            </label>
+            <button className="btn outline" disabled={busy}>{ary.program.save}</button>
+          </form>
+        </details>
+      </section>
+      <ProfileDetails profile={card.profile} />
+    </>}
     {link && <PrivateLink url={link} />}
     <dialog className="sheet present" ref={dialog} aria-label={t.show} onClose={() => setPresenting(false)}>
       {card && <>

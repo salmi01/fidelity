@@ -1,7 +1,7 @@
 import { appleIntegration } from "./apple";
 import { afterAll, expect, it } from "vitest";
 import { demo, localDatabase } from "../../prisma/demo";
-import { createMerchant, listMerchants, readMerchant } from "../../src/modules/merchants/service";
+import { asActor, createMerchant, listMerchants, readMerchant } from "../../src/modules/merchants/service";
 import { openDatabase } from "../../src/server/database";
 import { changeProgram, readProgram } from "../../src/modules/programs/service";
 import { issueCard, offer, recoverCard, webCard } from "../../src/modules/cards/service";
@@ -643,3 +643,47 @@ it("encaisse une seule fois, empêche les écrasements et annule la transaction 
  }finally{await platform.$disconnect()}
 },30000);
 it("Apple, coexistence, reprise, annulation et blocage", () => appleIntegration(db,admin), 20000);
+
+it("partage uniquement le profil public, garde le numéro membre et le QR après édition", async () => {
+  const shop = await createMerchant(db,a.owner,input);
+  const fields = {title:"وفاء", color:"#146345", threshold:6, rewardLabel:"قهوة"};
+  await changeProgram(db,a.owner,shop.id,{kind:"edit",fields:{...fields,revision:0}});
+  await changeProgram(db,a.owner,shop.id,{kind:"activate",fields:{...fields,revision:1}});
+  const first = await issueCard(db,shop.slug,"نور");
+  const anonymous = await issueCard(db,shop.slug);
+  const read = () => webCard(db,first.cardId,first.session,"a".repeat(64));
+  const before = await read();
+  expect(before.firstName).toBe("نور");
+  expect(before.memberId).toMatch(/^[0-9a-f]{20}$/);
+  expect(before.memberId).not.toBe(before.lookupCode);
+  expect((await webCard(db,anonymous.cardId,anonymous.session,"a".repeat(64))).firstName).toBeNull();
+  const profile={hours:{value:"8–18",visible:true},phone:{value:"+212600000000",visible:false}};
+  const set = (actor:string,previous:object,replacement:object) => asActor(db,actor,async tx => {
+    const [row] = await tx.$queryRaw<{ok:boolean}[]>`SELECT public.save_shop_profile(${shop.id}::uuid,
+      ${JSON.stringify(previous)}::jsonb,${JSON.stringify(replacement)}::jsonb) AS ok`;
+    return row?.ok;
+  });
+  expect(await set(b.owner,{},profile)).toBe(false);
+  expect(await set(a.staff,{},profile)).toBe(false);
+  expect(await set(a.owner,{},profile)).toBe(true);
+  const wallet=new FakeWallet();
+  await saveCard(db,wallet,"a".repeat(64),first.cardId,first.session);
+  expect(wallet.classes.get(first.programId)?.profile).toEqual({hours:"8–18"});
+  expect((await read()).profile).toEqual({hours:"8–18"});
+  expect(await set(a.owner,{},{})).toBe(false);
+  expect(await set(a.owner,profile,{})).toBe(true);
+  await synchronizeTarget(db,wallet,"a".repeat(64),{programId:first.programId});
+  expect(wallet.classes.get(first.programId)?.profile).toEqual({});
+  const rename=async (session:string) => (await db.$queryRaw<{ok:boolean}[]>`SELECT public.card_name(
+    ${first.cardId}::uuid,${digest(session)},NULL) AS ok`)[0]?.ok;
+  expect(await rename(anonymous.session)).toBe(false);
+  await db.$queryRaw`SELECT public.card_name(${first.cardId}::uuid,${digest(first.session)},'Lina')`;
+  const [inFlight] = await claim(db,first.cardId);
+  expect(inFlight?.firstName).toBe("Lina");
+  expect(await rename(first.session)).toBe(true);
+  await deliver(db,wallet,"a".repeat(64),inFlight!);
+  const [retry] = await claim(db,first.cardId);
+  expect(retry).toMatchObject({firstName:null,version:0});
+  await deliver(db,wallet,"a".repeat(64),retry!);
+  expect(await read()).toMatchObject({firstName:null,memberId:before.memberId,qr:before.qr,balance:0,profile:{}});
+});

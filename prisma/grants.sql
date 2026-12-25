@@ -63,3 +63,5 @@ GRANT EXECUTE ON FUNCTION public.demo_command(text,text,text,jsonb,jsonb),
 GRANT EXECUTE ON FUNCTION public.apple_issue(text,uuid,text,boolean),public.apple_read(text,uuid),
   public.apple_register(text,uuid,text,text),public.apple_list(text,text,bigint),
   public.apple_claim(text,uuid),public.apple_finish(uuid,text) TO dima_app;
+
+GRANT EXECUTE ON FUNCTION public.visible_profile(jsonb),public.enriched_offer(text),public.save_shop_profile(uuid,jsonb,jsonb,integer),public.card_name(uuid,text,text),public.enriched_web(uuid,text),public.enriched_design(uuid),public.enriched_jobs(uuid) TO dima_app;
